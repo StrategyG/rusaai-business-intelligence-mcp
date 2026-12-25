@@ -8,13 +8,14 @@ Yang ditegakkan di sini:
   apa pun ditolak (anti DNS-rebinding dasar).
 - Batas ukuran body, Content-Type JSON, rate limit per tenant.
 - Respons JSON-RPC yang sama dengan dispatcher stdio.
-TLS wajib di lapisan deployment (reverse proxy) — server ini HTTP polos
-untuk jaringan lokal/terisolasi.
+TLS langsung didukung (cert/key, minimum TLS 1.2); HTTP polos
+ditolak untuk host non-loopback.
 """
 
 from __future__ import annotations
 
 import json
+import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -36,6 +37,8 @@ def make_server(
     allowed_hosts: frozenset[str] | None = None,
     rate_limiter: SlidingWindowRateLimiter | None = None,
     audit_log=None,
+    tls_certfile: str | None = None,
+    tls_keyfile: str | None = None,
 ) -> ThreadingHTTPServer:
     limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
 
@@ -125,4 +128,16 @@ def make_server(
             )
             self._send(200, dispatcher.handle(request))
 
-    return ThreadingHTTPServer((host, port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
+    if tls_certfile or tls_keyfile:
+        if not (tls_certfile and tls_keyfile):
+            raise ValueError("tls_certfile dan tls_keyfile wajib berpasangan")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(tls_certfile, tls_keyfile)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+    elif host not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError(
+            "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
+        )
+    return server

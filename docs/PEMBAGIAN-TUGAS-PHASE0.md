@@ -115,3 +115,9 @@ Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
 - Bukti: **120/120 test PASS**; klien **MCP Python SDK resmi 2.4.1** discover + list_tools (12) + call_tool kpi_analyze Rp4.000.000 = **CONFORMANCE PASS** terhadap server HTTP repo ini.
 - Batas: bukan suite konformansi resmi penuh; resources/prompts/subscriptions/MRTR belum; OAuth 2.1 belum (Bearer statis); TLS belum.
 - Kritik ChatGPT Berpikir: PARTIAL PASS konformansi, lanjut bersyarat read-only terbatas; urutan TLS/deployment -> OAuth 2.1 -> pilot data read-only -> tool tulis ber-approval.
+
+## TLS + deployment hardening (25 Des 2026)
+- Gemini Neon: `backup.py` backup/restore SQLite terverifikasi integrity + rotasi + test.
+- Muse: TLS langsung min 1.2, HTTP polos non-loopback ditolak, `serve.py` env config token hash-only, Dockerfile non-root+healthcheck, test HTTPS nyata.
+- Bukti: **129/129 test PASS**. Docker build belum diuji bila docker tidak tersedia di lingkungan ini (dicatat apa adanya).
+- Batas: sertifikat produksi/ACME, OAuth 2.1, anchor audit eksternal belum.
