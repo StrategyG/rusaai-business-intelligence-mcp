@@ -1,0 +1,79 @@
+# Pembagian Tugas — Phase 0 Foundation
+
+Tanggal: 25 Desember 2026
+Repo: StrategyG/rusaai-business-intelligence-mcp (publik, Apache-2.0)
+Acuan: PRD v1.0.1 §19 (arsitektur), §26 Phase 0, §27 prioritas MVP, §31 matriks P0
+
+## Prinsip
+
+- Python stdlib-only untuk fondasi (jalan di PC i5/RAM 8 GB, tanpa dependensi).
+- Kontrak dulu, kode menyusul: modul antarpekerja hanya bertemu di antarmuka
+  yang tertulis di dokumen ini.
+- Tidak ada klaim patuh MCP `2026-07-28` sebelum ADR SDK/protokol dan uji
+  protokol nyata. Skeleton JSON-RPC saat ini adalah adapter internal.
+- QC dari disk oleh Muse; pendapat kedua ChatGPT sesudah QC (ringkasan umum).
+- Merge ke `main` tetap atas persetujuan eksplisit pemilik.
+
+## Pembagian
+
+### Gemini Neon (penalaran Tinggi, web) — coding modul murni
+
+- **G1 `calculation_engine`**: NPV deterministik sesuai Lampiran A PRD —
+  validasi `len(cash_flows) == periods + 1`, currency ISO 4217 pola
+  `^[A-Z]{3}$`, tolak NaN/Infinity/currency campuran/panjang salah,
+  skenario, `formula_version`, calculation trace, warnings.
+  Stdlib saja, tanpa I/O, disertai unit test.
+- **G2 `context + policy + audit`**: `TenantContext` (tenant wajib, tanpa
+  fallback tenant default), policy decision, approval token terikat
+  actor+action+payload hash+scope+expiry+policy version, audit event
+  hash-chain tamper-evident in-memory. Stdlib saja, disertai unit test
+  termasuk negative test lintas tenant.
+
+Hasil Gemini adalah masukan kode: diuji ulang, diperbaiki, dan diintegrasikan
+Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
+
+### Muse — orkestrasi, skeleton, integrasi, QC
+
+- Paket `src/rusaai_bi_mcp/`: errors, tool registry 12 P0 (nama, deskripsi,
+  inputSchema, anotasi read-only), dispatcher JSON-RPC internal
+  (`server/discover`, `tools/list`, `tools/call`), entrypoint stdio.
+- Wiring tool pertama: `business_context_get` dan
+  `investment_npv_calculate` di atas modul G1/G2.
+- Integrasi hasil Gemini, unit/contract test, pindai rahasia, branch + PR draft.
+- Laporan status PASS/FAIL/BLOCKED/NOT VERIFIED berbasis bukti disk.
+
+### ChatGPT — pendapat kedua QC
+
+- Kritik asumsi dan cari kegagalan sesudah QC disk Muse, ringkasan umum
+  tanpa data pribadi/akun/kredensial. Masukan, bukan keputusan.
+
+### Pemilik
+
+- Persetujuan merge, keputusan open decisions PRD §30 (organisasi pilot,
+  sumber data pertama, warehouse), dan uji pilot nyata.
+
+## Exit gate slice ini
+
+1. Registry memuat tepat 12 tool P0, urutan deterministik.
+2. `investment_npv_calculate` lulus golden test + penolakan input invalid
+   sesuai §31.
+3. Konteks tenant invalid ditolak; tidak ada fallback tenant default.
+4. Audit hash-chain terverifikasi; approval token kedaluwarsa/hash beda ditolak.
+5. Seluruh test hijau dari disk; rahasia 0 temuan.
+6. Status protokol MCP `2026-07-28` tetap NOT VERIFIED sampai ADR + uji nyata.
+
+## Hasil slice pertama (25 Des 2026)
+
+- Gemini Neon penalaran Tinggi menyelesaikan G1+G2 (4 file, belum dijalankan
+  oleh Gemini); Muse mengintegrasikan dan menguji ulang dari disk.
+- Pendapat kedua ChatGPT mode Berpikir: Phase 0 lulus terbatas, MVP/pilot
+  BLOCKED. Kritik yang diterapkan: batas identitas tenant (argumen tenant
+  bukan bukti hak akses, cross-tenant ditolak bila tenant terautentikasi
+  ditetapkan server), ApprovalLedger anti-replay satu kali, ekspor/impor
+  audit JSONL dengan verifikasi integritas, registry mata uang aplikasi
+  (kode tak dikenal ditolak).
+- Bukti: 40/40 test PASS lokal, smoke stdio, pindai rahasia 0.
+- Berikutnya menurut kritik (belum dikerjakan): vertical slice satu sumber
+  data + satu metrik, uji interoperabilitas MCP resmi lebih awal,
+  persistensi approval/audit, Policy Engine nyata. Jangan menambah 10 tool
+  P0 sebelum jalur itu terbukti.

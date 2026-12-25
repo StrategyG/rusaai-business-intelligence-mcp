@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog tool | 42 tool unik — 12 P0 + 18 P1 + 12 P2 |
-| Implementasi | **Belum dimulai / NOT VERIFIED** |
+| Implementasi | Phase 0 berjalan: registry 12 P0 + 2 tool terpasang (`business_context_get`, `investment_npv_calculate`), 40/40 test lokal PASS; 10 tool P0 lain belum |
 | Produksi | **Belum lulus** — runtime, integrasi database, penetration test, load test, Policy Engine, dan Verity belum diuji |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
