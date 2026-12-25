@@ -1,0 +1,131 @@
+"""Tool registry katalog P0 (PRD §31).
+
+Urutan deterministik sesuai matriks acceptance P0. Semua tool P0
+read-only/draft: tidak ada side effect eksternal pada MVP (PRD §20.3).
+Schema di sini kontrak awal Phase 0; penyempitan per tool mengikuti
+implementasi domainnya.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ToolDefinition:
+    name: str
+    description: str
+    input_schema: dict
+    read_only: bool = True
+
+    def as_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "inputSchema": self.input_schema,
+            "annotations": {"readOnlyHint": self.read_only},
+        }
+
+
+def _schema(required: list[str], properties: dict) -> dict:
+    return {
+        "type": "object",
+        "required": required,
+        "properties": properties,
+        "additionalProperties": False,
+    }
+
+
+_STR = {"type": "string", "minLength": 1}
+_PERIOD = {"type": "string", "minLength": 1, "description": "Periode, mis. 2026-Q4 atau 2026-12"}
+
+P0_TOOLS: tuple[ToolDefinition, ...] = (
+    ToolDefinition(
+        "business_context_get",
+        "Mengembalikan konteks bisnis yang diotorisasi untuk tenant/unit/role pemanggil, beserta provenance dan freshness. Scope tidak valid ditolak; tidak ada fallback tenant default.",
+        _schema(
+            ["tenant_id"],
+            {
+                "tenant_id": _STR,
+                "actor_id": _STR,
+                "roles": {"type": "array", "items": _STR},
+                "unit": _STR,
+            },
+        ),
+    ),
+    ToolDefinition(
+        "business_diagnose",
+        "Mendiagnosis pertanyaan bisnis: membedakan fakta, hipotesis, asumsi, dan gap data; temuan material wajib punya evidence ref.",
+        _schema(["question", "period"], {"question": _STR, "period": _PERIOD, "objective": _STR}),
+    ),
+    ToolDefinition(
+        "business_model_analyze",
+        "Menganalisis elemen model bisnis, segmen, channel, dan basis revenue/cost terhadap evidence.",
+        _schema(["elements"], {"elements": {"type": "array", "items": _STR, "minItems": 1}}),
+    ),
+    ToolDefinition(
+        "strategic_environment_analyze",
+        "Analisis lingkungan strategis (PESTEL/Five Forces/SWOT) dengan dampak, uncertainty, horizon, dan tanggal sumber.",
+        _schema(["industry", "market"], {"industry": _STR, "market": _STR, "as_of": _STR}),
+    ),
+    ToolDefinition(
+        "kpi_analyze",
+        "Menganalisis KPI dari semantic layer: aktual, target, variance, formula version, dan caveat.",
+        _schema(["metric_id", "period"], {"metric_id": _STR, "period": _PERIOD, "dimensions": {"type": "array", "items": _STR}}),
+    ),
+    ToolDefinition(
+        "financial_performance_analyze",
+        "Menganalisis kinerja keuangan dari dataset disetujui dengan snapshot, mapping akun, dan formula berversi.",
+        _schema(["dataset_ref", "period", "currency"], {"dataset_ref": _STR, "period": _PERIOD, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}}),
+    ),
+    ToolDefinition(
+        "investment_npv_calculate",
+        "Menghitung NPV dan sensitivitas investasi dari arus kas, discount rate, periode, dan skenario. Tidak menyetujui atau mengeksekusi investasi.",
+        _schema(
+            ["currency", "periods", "cash_flows", "discount_rate"],
+            {
+                "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+                "periods": {"type": "integer", "minimum": 1, "maximum": 30},
+                "cash_flows": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 31},
+                "discount_rate": {"type": "number", "minimum": -0.99, "maximum": 5},
+                "scenarios": {"type": "array", "items": {"type": "object"}},
+                "formula_version": _STR,
+            },
+        ),
+    ),
+    ToolDefinition(
+        "market_research_synthesize",
+        "Mensintesis riset pasar dari source refs bertanggal; temuan tanpa sumber ditandai unknown/unverified.",
+        _schema(["question", "scope"], {"question": _STR, "scope": _STR, "source_refs": {"type": "array", "items": _STR}}),
+    ),
+    ToolDefinition(
+        "operational_efficiency_analyze",
+        "Menganalisis efisiensi proses dari data terukur: bottleneck, cycle time, rework, cost driver.",
+        _schema(["process_id", "period"], {"process_id": _STR, "period": _PERIOD}),
+    ),
+    ToolDefinition(
+        "risk_assess",
+        "Menilai risiko inherent dan residual dengan owner, treatment, dan escalation; tidak mengarang probabilitas.",
+        _schema(["objective"], {"objective": _STR, "scale_ref": _STR}),
+    ),
+    ToolDefinition(
+        "investment_business_case_create",
+        "Membuat draft business case investasi: opsi, TCO, disbenefit, sensitivitas, benefit owner. Draft, bukan approval.",
+        _schema(["options"], {"options": {"type": "array", "items": _STR, "minItems": 1}}),
+        read_only=False,
+    ),
+    ToolDefinition(
+        "executive_decision_brief",
+        "Menyusun brief keputusan eksekutif: opsi, trade-off, evidence, caveat, dan approver yang tepat. Status pending tanpa approval manusia.",
+        _schema(["question"], {"question": _STR, "analysis_refs": {"type": "array", "items": _STR}}),
+    ),
+)
+
+P0_NAMES: tuple[str, ...] = tuple(t.name for t in P0_TOOLS)
+
+
+def get_tool(name: str) -> ToolDefinition | None:
+    for tool in P0_TOOLS:
+        if tool.name == name:
+            return tool
+    return None
