@@ -16,6 +16,7 @@ from .data_quality import assess_rows
 from .dispatcher import Dispatcher
 from .semantic import compute_kpi
 from .research_catalog import ResearchCatalog
+from .rights_registry import RightsRegistry
 import json as _json
 
 
@@ -157,6 +158,7 @@ def build_dispatcher(
             )
 
     catalog = _load_research_catalog()
+    rights_registry = RightsRegistry(_catalog_records())
 
     def _search(args):
         items = catalog.search(
@@ -176,9 +178,12 @@ def build_dispatcher(
         return rec
 
     def _rights(args):
-        rec = catalog.rights(args["dissertation_id"])
+        rec = rights_registry.get(args["dissertation_id"])
         if rec is None:
             raise ValueError("dissertation_not_found")
+        rec = dict(rec)
+        rec["document_status"] = "CATALOG_ONLY"
+        rec["ingestion_allowed"] = bool(rec.get("indexing_allowed"))
         return rec
 
     return Dispatcher(
@@ -206,3 +211,8 @@ def _load_research_catalog() -> ResearchCatalog:
         data = _json.loads(path.read_text(encoding="utf-8"))
         _CATALOG_CACHE = ResearchCatalog(data["records"])
     return _CATALOG_CACHE
+
+
+def _catalog_records() -> list:
+    path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
+    return _json.loads(path.read_text(encoding="utf-8"))["records"]
