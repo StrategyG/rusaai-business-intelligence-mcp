@@ -164,6 +164,9 @@ def evaluate_ab_test(args: dict[str, Any]) -> dict[str, Any]:
         return {"status": "blocked", "reason": "sample_ratio_mismatch",
                 "srm_p_value": round(srm_p, 6),
                 "note": "Alokasi menyimpang dari 50:50; perbaiki randomisasi/data dulu."}
+    if min(c_conv, t_conv, c_vis - c_conv, t_vis - t_conv) < 5:
+        return {"status": "needs_evidence", "reason": "rare_events",
+                "note": "Sel <5: aproksimasi normal tidak valid; pakai exact test."}
     verdict = "significant" if p_value < alpha_val else "not_significant"
 
     return {

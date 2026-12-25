@@ -71,7 +71,7 @@ def calculate_promotion_habit_risk(args: dict) -> dict:
     total = args.get("total_transactions")
     discounted = args.get("discounted_transactions")
     if not total or discounted is None:
-        return {"status": "needs_evidence", "approval_required": True}
+        return {"status": "needs_evidence", "diagnostic_only": True, "not_effectiveness_proof": True, "approval_required": True}
     ratio = discounted / total
     risk = round(100 * ratio)
     return {"status": "ok", "module": "A",
