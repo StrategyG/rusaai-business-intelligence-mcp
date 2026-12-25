@@ -199,8 +199,8 @@ RESOURCES = [
 
 _RESOURCE_TEXT = {
     "sme-marketplace://catalog/summary": json.dumps(
-        {"records": 18, "document_status": "CATALOG_ONLY",
-         "rights": {"VERIFIED_ALLOWED": 0, "RESTRICTED": 4, "UNKNOWN": 14}}),
+        {"records": 37, "document_status": "CATALOG_ONLY",
+         "rights": {"VERIFIED_ALLOWED": 0, "RESTRICTED": 4, "UNKNOWN": 33}}),
     "sme-marketplace://taxonomy/research-domains": json.dumps(
         ["SME E-Commerce & Marketplace", "Business Intelligence & Analytics",
          "Digital Marketing", "Financial Management & Profitability",
