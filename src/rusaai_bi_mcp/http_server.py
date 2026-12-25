@@ -39,6 +39,7 @@ def make_server(
     audit_log=None,
     tls_certfile: str | None = None,
     tls_keyfile: str | None = None,
+    tls_terminated_by_proxy: bool = False,
     oauth_validator=None,
     resource_url: str | None = None,
 ) -> ThreadingHTTPServer:
@@ -159,7 +160,7 @@ def make_server(
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(tls_certfile, tls_keyfile)
         server.socket = context.wrap_socket(server.socket, server_side=True)
-    elif host not in ("127.0.0.1", "localhost", "::1"):
+    elif host not in ("127.0.0.1", "localhost", "::1") and not tls_terminated_by_proxy:
         raise ValueError(
             "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
         )
