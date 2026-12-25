@@ -136,6 +136,6 @@ def validate_marketing_compliance(args: dict) -> dict:
         violations.append("personal_profiling")
     if not args.get("consent_basis"):
         violations.append("missing_consent_basis")
-    return {"status": "rejected" if violations else "passed",
+    return {"status": "flagged" if violations else "screening_passed_not_legal_approval",
             "violations": sorted(set(violations)),
             "approval_required": True}

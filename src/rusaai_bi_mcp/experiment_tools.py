@@ -155,6 +155,15 @@ def evaluate_ab_test(args: dict[str, Any]) -> dict[str, Any]:
     ci_lower = absolute_lift - margin_of_error
     ci_upper = absolute_lift + margin_of_error
 
+    # SRM gate (kritik ChatGPT): alokasi menyimpang -> BLOCKED
+    total_vis = c_vis + t_vis
+    expected = total_vis / 2.0
+    srm_chi2 = ((c_vis - expected) ** 2 + (t_vis - expected) ** 2) / expected
+    srm_p = math.erfc(math.sqrt(srm_chi2 / 2.0))
+    if srm_p < 0.001:
+        return {"status": "blocked", "reason": "sample_ratio_mismatch",
+                "srm_p_value": round(srm_p, 6),
+                "note": "Alokasi menyimpang dari 50:50; perbaiki randomisasi/data dulu."}
     verdict = "significant" if p_value < alpha_val else "not_significant"
 
     return {
@@ -168,6 +177,8 @@ def evaluate_ab_test(args: dict[str, Any]) -> dict[str, Any]:
         "confidence_interval_diff": [round(ci_lower, 6), round(ci_upper, 6)],
         "alpha": alpha_val,
         "verdict": verdict,
+        "srm_p_value": round(srm_p, 6),
+        "fixed_horizon_only": True,
         "warning": (
             "Peringatan: Kenaikan CTR atau conversion rate bukan bukti bahwa "
             "margin/profitabilitas ikut naik. Verifikasi dampak terhadap margin bersih."
@@ -208,8 +219,10 @@ def calculate_incremental_lift(args: dict[str, Any]) -> dict[str, Any]:
     icm_per_customer = t_margin_per_cust - c_margin_per_cust
     total_icm = icm_per_customer * t_size
 
+    causal = bool(args.get("randomized_itt"))
     return {
         "status": "ok",
+        "measure": "causal_incremental_margin" if causal else "observed_margin_difference",
         "treatment_margin_per_customer": round(t_margin_per_cust, 6),
         "control_margin_per_customer": round(c_margin_per_cust, 6),
         "icm_per_customer": round(icm_per_customer, 6),
