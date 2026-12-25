@@ -20,7 +20,7 @@ class AppTest(unittest.TestCase):
     def test_two_tools_implemented(self):
         resp = self.dispatcher.handle({"id": 1, "method": "server/discover"})
         implemented = resp["result"]["capabilities"]["tools"]["implemented"]
-        self.assertEqual(implemented, ["business_context_get", "investment_npv_calculate"])
+        self.assertEqual(implemented, ["business_context_get", "kpi_analyze", "investment_npv_calculate"])
 
     def test_npv_golden_via_dispatcher(self):
         # -1000 + 600/1.1 + 600/1.21 = -1000 + 545.4545.. + 495.8677.. = 41.32

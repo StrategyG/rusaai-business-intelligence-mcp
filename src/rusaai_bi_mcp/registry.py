@@ -71,7 +71,7 @@ P0_TOOLS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         "kpi_analyze",
         "Menganalisis KPI dari semantic layer: aktual, target, variance, formula version, dan caveat.",
-        _schema(["metric_id", "period"], {"metric_id": _STR, "period": _PERIOD, "dimensions": {"type": "array", "items": _STR}}),
+        _schema(["metric_id", "period", "dataset_ref"], {"metric_id": _STR, "period": _PERIOD, "dataset_ref": _STR, "target_idr": {"type": "integer"}, "dimensions": {"type": "array", "items": _STR}}),
     ),
     ToolDefinition(
         "financial_performance_analyze",
