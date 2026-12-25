@@ -18,7 +18,7 @@ class AppTest(unittest.TestCase):
         self.dispatcher = build_dispatcher()
 
     def test_two_tools_implemented(self):
-        self.assertEqual(len(self.dispatcher.implemented()), 16)
+        self.assertEqual(len(self.dispatcher.implemented()), 17)
 
     def test_npv_golden_via_dispatcher(self):
         # -1000 + 600/1.1 + 600/1.21 = -1000 + 545.4545.. + 495.8677.. = 41.32

@@ -52,7 +52,7 @@ class DispatcherTest(unittest.TestCase):
     def test_tools_list_deterministic(self):
         resp = self.dispatcher.handle({"id": 2, "method": "tools/list"})
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(tuple(names), EXPECTED_P0 + ("search_dissertations", "get_dissertation", "list_research_domains", "inspect_source_rights"))
+        self.assertEqual(tuple(names), EXPECTED_P0 + ("search_dissertations", "get_dissertation", "list_research_domains", "inspect_source_rights", "search_evidence"))
 
     def test_call_implemented_tool(self):
         resp = self.dispatcher.handle(

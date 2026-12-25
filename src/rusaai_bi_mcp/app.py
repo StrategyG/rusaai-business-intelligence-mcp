@@ -179,6 +179,19 @@ def build_dispatcher(
             raise ValueError("dissertation_not_found")
         return rec
 
+    _rag_cache = {}
+
+    def _evidence(args):
+        import os
+        from .rag import LocalRag
+        docs_dir = os.environ.get("RUSA_BI_RAG_DIR", "")
+        if not docs_dir:
+            return {"status": "needs_evidence", "hits": [],
+                    "limitations": ["RUSA_BI_RAG_DIR belum diatur di server"]}
+        if docs_dir not in _rag_cache:
+            _rag_cache[docs_dir] = LocalRag(docs_dir)
+        return _rag_cache[docs_dir].search(args["query"], args.get("limit", 5))
+
     def _rights(args):
         rec = rights_registry.get(args["dissertation_id"])
         if rec is None:
@@ -204,6 +217,7 @@ def build_dispatcher(
             "get_dissertation": _get,
             "list_research_domains": lambda args: {"domains": catalog.domains()},
             "inspect_source_rights": _rights,
+            "search_evidence": _evidence,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),

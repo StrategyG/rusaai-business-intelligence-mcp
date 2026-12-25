@@ -128,7 +128,7 @@ P0_NAMES: tuple[str, ...] = tuple(t.name for t in P0_TOOLS)
 RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         "search_dissertations",
-        "Mencari katalog 18 disertasi SME marketplace berdasarkan query, domain riset, dan rentang tahun. Hasil metadata saja (CATALOG_ONLY), bukan full-text.",
+        "Mencari katalog disertasi SME marketplace berdasarkan query, domain riset, dan rentang tahun. Hasil metadata saja (CATALOG_ONLY), bukan full-text.",
         _schema([], {"query": {"type": "string"}, "domain": _STR, "year_from": {"type": "integer"}, "year_to": {"type": "integer"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}),
     ),
     ToolDefinition(
@@ -145,6 +145,11 @@ RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
         "inspect_source_rights",
         "Memeriksa catatan hak sumber satu disertasi. Ingestion full-text selalu ditolak pada MVP katalog sampai hak terverifikasi.",
         _schema(["dissertation_id"], {"dissertation_id": _STR}),
+    ),
+    ToolDefinition(
+        "search_evidence",
+        "RAG lokal: mencari potongan teks disertasi yang benar-benar terunduh di disk server, hasil wajib sitasi dokumen+halaman+sha256. Tanpa bukti relevan: needs_evidence. Hak komersial belum terverifikasi.",
+        _schema(["query"], {"query": _STR, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
     ),
 )
 
