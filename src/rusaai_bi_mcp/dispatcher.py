@@ -1,20 +1,26 @@
-"""Dispatcher JSON-RPC internal Phase 0.
+"""Dispatcher MCP 2026-07-28 (stateless).
 
-Adapter ini BUKAN klaim kepatuhan MCP 2026-07-28. Ia menyediakan
-server/discover, tools/list, dan tools/call agar kontrak tool dapat
-diuji sebelum ADR transport/SDK ditetapkan (PRD §19.3).
+Bentuk hasil mengikuti revisi 2026-07-28: server/discover wajib,
+resultType pada setiap hasil, ttlMs/cacheScope pada hasil list/discover,
+tools/call mengembalikan content + structuredContent, error eksekusi
+tool sebagai isError (bukan error JSON-RPC), tool tidak dikenal sebagai
+error protokol -32602. Validasi envelope _meta dan header HTTP ada di
+protocol.py dan ditegakkan lapisan transport; dispatcher internal tetap
+dapat dipanggil tanpa envelope untuk pengujian unit.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
 from . import __version__
-from .errors import ToolError, ToolNotImplementedError, UnknownToolError
+from .errors import ToolError, UnknownToolError
 from .registry import P0_TOOLS, get_tool
 
 Handler = Callable[[dict], dict]
+SUPPORTED_VERSIONS = ("2026-07-28",)
 
 
 class Dispatcher:
@@ -43,31 +49,45 @@ class Dispatcher:
             if method == "server/discover":
                 result = self._discover()
             elif method == "tools/list":
-                result = {"tools": [t.as_dict() for t in P0_TOOLS]}
+                result = {
+                    "resultType": "complete",
+                    "ttlMs": 0,
+                    "cacheScope": "private",
+                    "tools": [t.as_dict() for t in P0_TOOLS],
+                }
             elif method == "tools/call":
                 result = self._call(params)
+            elif method == "ping":
+                result = {"resultType": "complete"}
             else:
                 return self._error(req_id, -32601, f"method tidak dikenal: {method}")
+        except UnknownToolError as exc:
+            return self._error(req_id, -32602, exc.message, {"code": exc.code})
         except ToolError as exc:
             return self._error(req_id, -32000, exc.message, {"code": exc.code})
-        except PermissionError as exc:
-            return self._error(req_id, -32001, str(exc), {"code": str(exc)})
         except ValueError as exc:
             return self._error(req_id, -32602, str(exc), {"code": "invalid_params"})
         return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
     def _discover(self) -> dict:
         return {
-            "server": {
-                "name": "rusaai-business-intelligence-mcp",
-                "version": __version__,
+            "resultType": "complete",
+            "ttlMs": 0,
+            "cacheScope": "private",
+            "supportedVersions": list(SUPPORTED_VERSIONS),
+            "capabilities": {"tools": {"listChanged": False}},
+            "instructions": (
+                "Business Intelligence MCP: 3 dari 12 tool P0 terpasang "
+                "(business_context_get, kpi_analyze, investment_npv_calculate); "
+                "tool lain menjawab isError tool_not_implemented. "
+                "Data contoh belum data organisasi nyata."
+            ),
+            "_meta": {
+                "io.modelcontextprotocol/serverInfo": {
+                    "name": "rusaai-business-intelligence-mcp",
+                    "version": __version__,
+                }
             },
-            "protocol": {
-                "baseline": "2026-07-28",
-                "compliance": "NOT_VERIFIED",
-                "note": "Adapter JSON-RPC internal Phase 0; ADR SDK/protokol belum ditetapkan.",
-            },
-            "capabilities": {"tools": {"count": len(P0_TOOLS), "implemented": list(self.implemented())}},
         }
 
     def _call(self, params: dict) -> dict:
@@ -80,17 +100,44 @@ class Dispatcher:
         handler = self._handlers.get(name)
         if handler is None:
             self._audit(name, arguments, "not_implemented")
-            raise ToolNotImplementedError(name)
+            return self._tool_error(
+                "tool_not_implemented", f"tool {name} belum diimplementasikan"
+            )
         try:
             output = handler(arguments)
-        except Exception:
+        except PermissionError as exc:
             self._audit(name, arguments, "error")
-            raise
+            return self._tool_error(str(exc), str(exc))
+        except ValueError as exc:
+            self._audit(name, arguments, "error")
+            return self._tool_error("invalid_params", str(exc))
         if not isinstance(output, dict):
             self._audit(name, arguments, "invalid_output")
             raise ToolError("invalid_tool_output", f"output {name} harus object")
         self._audit(name, arguments, "ok")
-        return {"tool": name, "output": output}
+        return {
+            "resultType": "complete",
+            "content": [
+                {
+                    "type": "text",
+                    "text": json.dumps(output, ensure_ascii=False, sort_keys=True),
+                }
+            ],
+            "structuredContent": output,
+            "isError": False,
+        }
+
+    @staticmethod
+    def _tool_error(code: str, message: str) -> dict:
+        payload = {"code": code, "message": message}
+        return {
+            "resultType": "complete",
+            "content": [
+                {"type": "text", "text": json.dumps(payload, ensure_ascii=False)}
+            ],
+            "structuredContent": payload,
+            "isError": True,
+        }
 
     def _audit(self, name: str, arguments: dict, status: str) -> None:
         if self._audit_hook is not None:

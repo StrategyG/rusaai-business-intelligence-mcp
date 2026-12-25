@@ -25,18 +25,18 @@ class TenantSpoofingTest(unittest.TestCase):
     def test_authenticated_tenant_cannot_read_other_tenant(self):
         dispatcher = build_dispatcher(authenticated_tenant_id="tenant-a")
         resp = call(dispatcher, "business_context_get", {"tenant_id": "tenant-b"})
-        self.assertEqual(resp["error"]["data"]["code"], "cross_tenant_access_denied")
-        self.assertIn("cross_tenant_access_denied", resp["error"]["message"])
+        self.assertEqual(resp["result"]["structuredContent"]["code"], "cross_tenant_access_denied")
+        self.assertIn("cross_tenant_access_denied", resp["result"]["structuredContent"]["code"])
 
     def test_authenticated_tenant_reads_own_context_verified(self):
         dispatcher = build_dispatcher(authenticated_tenant_id="tenant-a")
         resp = call(dispatcher, "business_context_get", {"tenant_id": "tenant-a"})
-        self.assertTrue(resp["result"]["output"]["identity_verified"])
+        self.assertTrue(resp["result"]["structuredContent"]["identity_verified"])
 
     def test_unauthenticated_context_marked_unverified(self):
         dispatcher = build_dispatcher()
         resp = call(dispatcher, "business_context_get", {"tenant_id": "tenant-a"})
-        output = resp["result"]["output"]
+        output = resp["result"]["structuredContent"]
         self.assertFalse(output["identity_verified"])
         self.assertTrue(any("bukan bukti hak akses" in x for x in output["limitations"]))
 

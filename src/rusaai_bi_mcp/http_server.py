@@ -1,6 +1,7 @@
 """Transport HTTP terautentikasi untuk dispatcher internal.
 
-Batas jujur: ini BUKAN klaim kepatuhan Streamable HTTP MCP 2026-07-28.
+Envelope _meta dan header routing MCP 2026-07-28 ditegakkan
+(protocol.py). Belum diuji dengan klien MCP resmi pihak ketiga.
 Yang ditegakkan di sini:
 - Bearer token wajib; tenant diturunkan dari token, bukan argumen klien.
 - Origin (bila ada) wajib ada di allowlist; tanpa allowlist, Origin
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from .app import build_dispatcher
 from .auth import TokenStore
+from .protocol import ProtocolError, validate_envelope, validate_http_headers
 from .rate_limit import SlidingWindowRateLimiter
 
 MAX_BODY_BYTES = 1_000_000
@@ -97,6 +99,23 @@ def make_server(
                 return
             if not isinstance(request, dict):
                 self._send(400, {"error": "request_must_be_object"})
+                return
+            try:
+                envelope = validate_envelope(request)
+                validate_http_headers(dict(self.headers.items()), envelope)
+            except ProtocolError as exc:
+                self._send(
+                    400,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": request.get("id"),
+                        "error": {
+                            "code": exc.code,
+                            "message": exc.message,
+                            "data": exc.data,
+                        },
+                    },
+                )
                 return
             dispatcher = build_dispatcher(
                 authenticated_tenant_id=identity.tenant_id,
