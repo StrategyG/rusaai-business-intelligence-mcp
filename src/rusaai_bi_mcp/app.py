@@ -20,6 +20,7 @@ from .rights_registry import RightsRegistry
 from . import analysis_tools as _analysis
 from . import decision_tools as _decision
 from . import promotion_tools as _promo
+from . import experiment_tools as _exp
 import json as _json
 
 
@@ -223,6 +224,10 @@ def build_dispatcher(
             "calculate_promotion_habit_risk": _promo.calculate_promotion_habit_risk,
             "evaluate_same_day_trigger": _promo.evaluate_same_day_trigger,
             "map_ocean_to_funnel": _promo.map_ocean_to_funnel,
+            "design_ab_test": _exp.design_ab_test,
+            "evaluate_ab_test": _exp.evaluate_ab_test,
+            "calculate_incremental_lift": _exp.calculate_incremental_lift,
+            "validate_marketing_compliance": _promo.validate_marketing_compliance,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),

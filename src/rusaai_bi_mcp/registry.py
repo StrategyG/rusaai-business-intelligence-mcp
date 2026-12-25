@@ -155,6 +155,10 @@ RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
     ToolDefinition("calculate_promotion_habit_risk","Risiko kebiasaan promo dari rasio transaksi diskon.",_schema(["total_transactions","discounted_transactions"],{"total_transactions":{"type":"integer"},"discounted_transactions":{"type":"integer"}})),
     ToolDefinition("evaluate_same_day_trigger","Kelayakan pemicu kampanye konteks AQI; provider+scale wajib, tanpa ambang WHO palsu.",_schema(["provider","scale"],{"provider":_STR,"scale":_STR,"aqi_value":{"type":"number"},"pm25":{"type":"number"},"category":_STR})),
     ToolDefinition("map_ocean_to_funnel","Hipotesis OCEAN x funnel, provisional, profiling personal ditolak.",_schema([],{"funnel":_STR,"personal_profiling":{"type":"boolean"}})),
+    ToolDefinition("design_ab_test","Sample size A/B test dua proporsi.",_schema(["baseline_rate","minimum_detectable_effect"],{"baseline_rate":{"type":"number"},"minimum_detectable_effect":{"type":"number"},"alpha":{"type":"number"},"power":{"type":"number"}})),
+    ToolDefinition("evaluate_ab_test","Evaluasi A/B test z-test dua proporsi + CI.",_schema(["control_conversions","control_visitors","treatment_conversions","treatment_visitors"],{"control_conversions":{"type":"integer"},"control_visitors":{"type":"integer"},"treatment_conversions":{"type":"integer"},"treatment_visitors":{"type":"integer"}})),
+    ToolDefinition("calculate_incremental_lift","Incremental contribution margin ternormalisasi.",_schema(["treatment_margin","control_margin","treatment_size","control_size"],{"treatment_margin":{"type":"number"},"control_margin":{"type":"number"},"treatment_size":{"type":"integer"},"control_size":{"type":"integer"}})),
+    ToolDefinition("validate_marketing_compliance","Gerbang kepatuhan: urgensi palsu/klaim kesehatan/jaminan tanpa bukti ditolak.",_schema(["message"],{"message":_STR,"consent_basis":_STR,"evidence_refs":{"type":"array","items":_STR}})),
 )
 
 ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS
