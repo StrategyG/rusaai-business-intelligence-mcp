@@ -63,6 +63,5 @@ Bahasa Indonesia default, dan kontrak Verity
 
 ## Lisensi
 
-Belum diputuskan untuk repository ini. Repository bersifat publik untuk
-dibaca, tetapi sampai ada keputusan eksplisit tidak ada lisensi open source
-yang dinyatakan dan hak cipta tetap pada pemilik.
+Repository ini dilisensikan di bawah **Apache License 2.0** — lihat
+[`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE).
