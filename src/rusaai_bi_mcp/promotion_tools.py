@@ -120,3 +120,22 @@ def map_ocean_to_funnel(args: dict) -> dict:
             "limitations": ["hipotesis kreatif, bukan aturan psikologis; "
                             "sintesis 190 studi belum terverifikasi"],
             "approval_required": True}
+
+
+def validate_marketing_compliance(args: dict) -> dict:
+    """Bagian Muse: gerbang kepatuhan kampanye (PRD G01)."""
+    text = str(args.get("message", "")).lower()
+    violations = []
+    for term, code in [("terakhir", "false_urgency"), ("hanya hari ini", "false_urgency"),
+                       ("stok hampir habis", "unverified_scarcity"),
+                       ("menyembuhkan", "health_claim"), ("mengobati stres", "health_claim"),
+                       ("dijamin", "guarantee_claim")]:
+        if term in text and not args.get("evidence_refs"):
+            violations.append(code)
+    if args.get("personal_profiling"):
+        violations.append("personal_profiling")
+    if not args.get("consent_basis"):
+        violations.append("missing_consent_basis")
+    return {"status": "rejected" if violations else "passed",
+            "violations": sorted(set(violations)),
+            "approval_required": True}
