@@ -17,6 +17,8 @@ from .dispatcher import Dispatcher
 from .semantic import compute_kpi
 from .research_catalog import ResearchCatalog
 from .rights_registry import RightsRegistry
+from . import analysis_tools as _analysis
+from . import decision_tools as _decision
 import json as _json
 
 
@@ -189,6 +191,15 @@ def build_dispatcher(
     return Dispatcher(
         audit_hook=audit_hook,
         handlers={
+            "business_diagnose": _analysis.business_diagnose,
+            "business_model_analyze": _analysis.business_model_analyze,
+            "strategic_environment_analyze": _analysis.strategic_environment_analyze,
+            "financial_performance_analyze": _make_financial(authenticated_tenant_id, data_dir),
+            "market_research_synthesize": _make_market(catalog),
+            "operational_efficiency_analyze": _analysis.operational_efficiency_analyze,
+            "risk_assess": _analysis.risk_assess,
+            "investment_business_case_create": _decision.investment_business_case_create,
+            "executive_decision_brief": _decision.executive_decision_brief,
             "search_dissertations": _search,
             "get_dissertation": _get,
             "list_research_domains": lambda args: {"domains": catalog.domains()},
@@ -216,3 +227,45 @@ def _load_research_catalog() -> ResearchCatalog:
 def _catalog_records() -> list:
     path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
     return _json.loads(path.read_text(encoding="utf-8"))["records"]
+
+
+def _make_financial(authenticated_tenant_id, data_dir):
+    kpi_handler = _make_kpi_analyze(authenticated_tenant_id, data_dir)
+
+    def handler(arguments: dict) -> dict:
+        if arguments.get("currency") not in (None, "IDR"):
+            raise ValueError("currency_not_supported_yet")
+        result = kpi_handler({
+            "metric_id": "revenue_net_monthly",
+            "period": arguments.get("period"),
+            "dataset_ref": arguments.get("dataset_ref"),
+        })
+        result["analysis"] = "financial_performance"
+        result["limitations"] = [
+            "hanya revenue net dari dataset; margin/laba butuh data biaya",
+        ]
+        return result
+
+    return handler
+
+
+def _make_market(catalog):
+    def handler(arguments: dict) -> dict:
+        question = arguments.get("question", "")
+        items = catalog.search(query=question, limit=5)
+        return {
+            "status": "catalog_evidence" if items else "needs_evidence",
+            "question": question,
+            "scope": arguments.get("scope"),
+            "sources": [
+                {"id": i["id"], "author": i["author"], "year": i["year"],
+                 "document_status": i["document_status"]}
+                for i in items
+            ],
+            "limitations": [
+                "sintesis dari metadata katalog saja, bukan full-text",
+                "temuan tanpa sumber ditandai unknown",
+            ],
+        }
+
+    return handler

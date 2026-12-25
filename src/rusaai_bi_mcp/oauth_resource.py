@@ -224,6 +224,11 @@ class JwtValidator:
         self.audience: str = audience
         self._clock: Callable[[], float] = clock
         self._keys_by_kid: dict[str, dict[str, Any]] = {}
+        self._revoked_jtis: set[str] = set()
+        self._load_keys(jwks)
+
+    def _load_keys(self, jwks):
+        self._keys_by_kid = {}
 
         if isinstance(jwks, dict):
             raw_keys = jwks.get("keys")
@@ -233,6 +238,21 @@ class JwtValidator:
                         kid = entry.get("kid")
                         if isinstance(kid, str) and kid:
                             self._keys_by_kid[kid] = entry
+
+    def rotate_keys(self, jwks) -> int:
+        """Rotasi JWKS: ganti himpunan kunci aktif, kembalikan jumlahnya.
+
+        Kunci lama yang tidak ada di JWKS baru langsung tidak diterima
+        (fail-closed); overlap dilakukan pemanggil dengan menyertakan
+        kunci lama+baru selama masa transisi.
+        """
+        self._load_keys(jwks)
+        return len(self._keys_by_kid)
+
+    def revoke(self, jti: str) -> None:
+        """Cabut token berdasarkan jti (denylist dalam proses)."""
+        if isinstance(jti, str) and jti:
+            self._revoked_jtis.add(jti)
 
     def validate(self, token: str) -> dict[str, Any]:
         """Memvalidasi string JWT kompak dan mengembalikan kamus klaim.
@@ -335,6 +355,10 @@ class JwtValidator:
                     "token_not_yet_valid",
                     "Token belum memasuki waktu berlaku (nbf).",
                 )
+
+        jti = claims.get("jti")
+        if isinstance(jti, str) and jti in self._revoked_jtis:
+            raise OAuthError("token_revoked", "Token telah dicabut.")
 
         return claims
 
