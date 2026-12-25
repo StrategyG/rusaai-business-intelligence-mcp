@@ -55,6 +55,9 @@ def main() -> None:
     if not tokens_file:
         raise SystemExit("RUSA_BI_TOKENS_FILE atau RUSA_BI_TOKENS_JSON wajib diisi")
     audit_db = os.environ.get("RUSA_BI_AUDIT_DB")
+    for _path in (audit_db, os.environ.get("RUSA_BI_DATA_DIR")):
+        if _path:
+            Path(_path).parent.mkdir(parents=True, exist_ok=True) if _path == audit_db else Path(_path).mkdir(parents=True, exist_ok=True)
     audit_log = PersistentAuditLog(audit_db) if audit_db else None
     server = make_server(
         host,
