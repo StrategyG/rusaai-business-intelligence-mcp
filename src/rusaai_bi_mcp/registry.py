@@ -123,9 +123,37 @@ P0_TOOLS: tuple[ToolDefinition, ...] = (
 
 P0_NAMES: tuple[str, ...] = tuple(t.name for t in P0_TOOLS)
 
+# Modul riset SME Marketplace (PRD 2.0 MVP-A): katalog metadata saja,
+# full-text belum terverifikasi haknya — document_status CATALOG_ONLY.
+RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
+    ToolDefinition(
+        "search_dissertations",
+        "Mencari katalog 18 disertasi SME marketplace berdasarkan query, domain riset, dan rentang tahun. Hasil metadata saja (CATALOG_ONLY), bukan full-text.",
+        _schema([], {"query": {"type": "string"}, "domain": _STR, "year_from": {"type": "integer"}, "year_to": {"type": "integer"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}),
+    ),
+    ToolDefinition(
+        "get_dissertation",
+        "Mengambil detail satu rekaman disertasi katalog beserta status dokumen dan tautan repositori.",
+        _schema(["dissertation_id"], {"dissertation_id": _STR}),
+    ),
+    ToolDefinition(
+        "list_research_domains",
+        "Membaca taxonomy 8 domain riset beserta jumlah rekaman katalog per domain.",
+        _schema([], {}),
+    ),
+    ToolDefinition(
+        "inspect_source_rights",
+        "Memeriksa catatan hak sumber satu disertasi. Ingestion full-text selalu ditolak pada MVP katalog sampai hak terverifikasi.",
+        _schema(["dissertation_id"], {"dissertation_id": _STR}),
+    ),
+)
+
+ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS
+ALL_NAMES: tuple[str, ...] = tuple(t.name for t in ALL_TOOLS)
+
 
 def get_tool(name: str) -> ToolDefinition | None:
-    for tool in P0_TOOLS:
+    for tool in ALL_TOOLS:
         if tool.name == name:
             return tool
     return None

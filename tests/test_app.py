@@ -20,7 +20,9 @@ class AppTest(unittest.TestCase):
     def test_two_tools_implemented(self):
         self.assertEqual(
             self.dispatcher.implemented(),
-            ("business_context_get", "kpi_analyze", "investment_npv_calculate"),
+            ("business_context_get", "kpi_analyze", "investment_npv_calculate",
+             "search_dissertations", "get_dissertation", "list_research_domains",
+             "inspect_source_rights"),
         )
 
     def test_npv_golden_via_dispatcher(self):
