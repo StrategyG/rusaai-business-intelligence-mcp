@@ -17,7 +17,7 @@ from typing import Any
 
 from . import __version__
 from .errors import ToolError, UnknownToolError
-from .registry import P0_TOOLS, get_tool
+from .registry import ALL_TOOLS, get_tool
 
 Handler = Callable[[dict], dict]
 SUPPORTED_VERSIONS = ("2026-07-28",)
@@ -39,7 +39,7 @@ class Dispatcher:
                 raise ValueError(f"handler untuk tool di luar katalog P0: {name}")
 
     def implemented(self) -> tuple[str, ...]:
-        return tuple(t.name for t in P0_TOOLS if t.name in self._handlers)
+        return tuple(t.name for t in ALL_TOOLS if t.name in self._handlers)
 
     def handle(self, request: dict) -> dict:
         req_id = request.get("id")
@@ -53,7 +53,7 @@ class Dispatcher:
                     "resultType": "complete",
                     "ttlMs": 0,
                     "cacheScope": "private",
-                    "tools": [t.as_dict() for t in P0_TOOLS],
+                    "tools": [t.as_dict() for t in ALL_TOOLS],
                 }
             elif method == "tools/call":
                 result = self._call(params)
@@ -77,7 +77,7 @@ class Dispatcher:
             "supportedVersions": list(SUPPORTED_VERSIONS),
             "capabilities": {"tools": {"listChanged": False}},
             "instructions": (
-                "Business Intelligence MCP: 3 dari 12 tool P0 terpasang "
+                "Business Intelligence MCP: 7 dari 16 tool terpasang (3 BI P0 + 4 katalog riset) "
                 "(business_context_get, kpi_analyze, investment_npv_calculate); "
                 "tool lain menjawab isError tool_not_implemented. "
                 "Data contoh belum data organisasi nyata."

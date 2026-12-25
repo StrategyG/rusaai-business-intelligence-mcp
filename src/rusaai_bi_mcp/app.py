@@ -15,6 +15,8 @@ from .data_gateway import CsvDataGateway
 from .data_quality import assess_rows
 from .dispatcher import Dispatcher
 from .semantic import compute_kpi
+from .research_catalog import ResearchCatalog
+import json as _json
 
 
 def _make_business_context_get(authenticated_tenant_id: str | None):
@@ -154,11 +156,53 @@ def build_dispatcher(
                 payload={"arguments": arguments},
             )
 
+    catalog = _load_research_catalog()
+
+    def _search(args):
+        items = catalog.search(
+            query=args.get("query", ""),
+            domain=args.get("domain"),
+            year_from=args.get("year_from"),
+            year_to=args.get("year_to"),
+            limit=args.get("limit", 10),
+        )
+        return {"total": len(items), "items": items,
+                "warnings": ["Metadata katalog saja (CATALOG_ONLY); full-text belum terverifikasi."]}
+
+    def _get(args):
+        rec = catalog.get(args["dissertation_id"])
+        if rec is None:
+            raise ValueError("dissertation_not_found")
+        return rec
+
+    def _rights(args):
+        rec = catalog.rights(args["dissertation_id"])
+        if rec is None:
+            raise ValueError("dissertation_not_found")
+        return rec
+
     return Dispatcher(
         audit_hook=audit_hook,
         handlers={
+            "search_dissertations": _search,
+            "get_dissertation": _get,
+            "list_research_domains": lambda args: {"domains": catalog.domains()},
+            "inspect_source_rights": _rights,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }
     )
+
+
+_CATALOG_CACHE = None
+
+
+def _load_research_catalog() -> ResearchCatalog:
+    """Muat katalog riset dari data/research_catalog.json (metadata saja)."""
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is None:
+        path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
+        data = _json.loads(path.read_text(encoding="utf-8"))
+        _CATALOG_CACHE = ResearchCatalog(data["records"])
+    return _CATALOG_CACHE
