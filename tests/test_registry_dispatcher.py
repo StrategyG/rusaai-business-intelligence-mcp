@@ -41,12 +41,13 @@ class DispatcherTest(unittest.TestCase):
             handlers={"investment_npv_calculate": lambda args: {"npv": 1.0, "echo": args}}
         )
 
-    def test_discover_is_honest_about_protocol(self):
+    def test_discover_2026_07_28_shape(self):
         resp = self.dispatcher.handle({"id": 1, "method": "server/discover"})
         result = resp["result"]
-        self.assertEqual(result["protocol"]["compliance"], "NOT_VERIFIED")
-        self.assertEqual(result["capabilities"]["tools"]["count"], 12)
-        self.assertEqual(result["capabilities"]["tools"]["implemented"], ["investment_npv_calculate"])
+        self.assertEqual(result["supportedVersions"], ["2026-07-28"])
+        self.assertEqual(result["resultType"], "complete")
+        self.assertEqual(result["cacheScope"], "private")
+        self.assertIn("tools", result["capabilities"])
 
     def test_tools_list_deterministic(self):
         resp = self.dispatcher.handle({"id": 2, "method": "tools/list"})
@@ -57,13 +58,13 @@ class DispatcherTest(unittest.TestCase):
         resp = self.dispatcher.handle(
             {"id": 3, "method": "tools/call", "params": {"name": "investment_npv_calculate", "arguments": {"x": 1}}}
         )
-        self.assertEqual(resp["result"]["output"]["npv"], 1.0)
+        self.assertEqual(resp["result"]["structuredContent"]["npv"], 1.0)
 
     def test_call_unimplemented_tool_is_explicit(self):
         resp = self.dispatcher.handle(
             {"id": 4, "method": "tools/call", "params": {"name": "kpi_analyze", "arguments": {}}}
         )
-        self.assertEqual(resp["error"]["data"]["code"], "tool_not_implemented")
+        self.assertEqual(resp["result"]["structuredContent"]["code"], "tool_not_implemented")
 
     def test_unknown_tool_and_method(self):
         resp = self.dispatcher.handle(

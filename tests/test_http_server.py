@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path as _P
+sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "src"))
+
 import http.client
 import json
 import threading
@@ -42,9 +46,24 @@ class HttpServerTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def _post(self, payload, token=None, origin=None, content_type="application/json"):
+    def _post(self, payload, token=None, origin=None, content_type="application/json", conformant=True):
+        if conformant:
+            payload = dict(payload)
+            params = dict(payload.get("params") or {})
+            params["_meta"] = {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+            }
+            payload["params"] = params
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         headers = {"Content-Type": content_type}
+        if conformant:
+            headers["MCP-Protocol-Version"] = "2026-07-28"
+            headers["Mcp-Method"] = payload.get("method", "")
+            name = (payload.get("params") or {}).get("name")
+            if name:
+                headers["Mcp-Name"] = name
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
         if origin is not None:
@@ -90,12 +109,12 @@ class HttpServerTest(unittest.TestCase):
     def test_token_tenant_a_dapat_kpi(self):
         status, body = self._post(self._kpi_call(), token=TOKEN_A)
         self.assertEqual(status, 200)
-        self.assertEqual(body["result"]["output"]["kpi"]["value_idr"], 4_000_000)
+        self.assertEqual(body["result"]["structuredContent"]["kpi"]["value_idr"], 4_000_000)
 
     def test_token_b_tidak_bisa_minta_tenant_a(self):
         status, body = self._post(self._kpi_call("koperasi-01"), token=TOKEN_B)
         self.assertEqual(status, 200)
-        self.assertEqual(body["error"]["data"]["code"], "cross_tenant_access_denied")
+        self.assertEqual(body["result"]["structuredContent"]["code"], "cross_tenant_access_denied")
 
     def test_origin_asing_ditolak(self):
         status, _ = self._post(
@@ -110,6 +129,11 @@ class HttpServerTest(unittest.TestCase):
             {"tok-exp": _AI("koperasi-01", "a", (), expires_at=_time.time() - 1)}
         )
         self.assertIsNone(store.authenticate("Bearer tok-exp"))
+
+    def test_tanpa_envelope_ditolak(self):
+        status, body = self._post(self._kpi_call(), token=TOKEN_A, conformant=False)
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], -32602)
 
     def test_content_type_salah_ditolak(self):
         status, _ = self._post(

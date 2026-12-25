@@ -37,7 +37,7 @@ class VerticalSliceTest(unittest.TestCase):
 
     def test_kpi_end_to_end_hand_computed(self):
         resp = call(self.dispatcher, self.args)
-        output = resp["result"]["output"]
+        output = resp["result"]["structuredContent"]
         self.assertEqual(output["status"], "ok")
         self.assertEqual(output["kpi"]["value_idr"], 4000000)
         self.assertEqual(output["kpi"]["variance_idr"], -1000000)
@@ -47,18 +47,18 @@ class VerticalSliceTest(unittest.TestCase):
         self.assertTrue(output["evidence_refs"][0].startswith("sha256:"))
 
     def test_reproducible_same_result(self):
-        first = call(self.dispatcher, self.args)["result"]["output"]
-        second = call(self.dispatcher, self.args)["result"]["output"]
+        first = call(self.dispatcher, self.args)["result"]["structuredContent"]
+        second = call(self.dispatcher, self.args)["result"]["structuredContent"]
         self.assertEqual(first, second)
 
     def test_unauthenticated_rejected(self):
         dispatcher = build_dispatcher(data_dir=EXAMPLES)
         resp = call(dispatcher, self.args)
-        self.assertIn("authenticated_tenant_required", resp["error"]["message"])
+        self.assertIn("authenticated_tenant_required", resp["result"]["structuredContent"]["code"])
 
     def test_unknown_metric_rejected(self):
         resp = call(self.dispatcher, {**self.args, "metric_id": "tidak_ada"})
-        self.assertEqual(resp["error"]["data"]["code"], "invalid_params")
+        self.assertEqual(resp["result"]["structuredContent"]["code"], "invalid_params")
 
 
 if __name__ == "__main__":

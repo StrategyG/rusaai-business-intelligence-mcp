@@ -107,3 +107,11 @@ Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
 - Bukti: **105/105 test PASS**.
 - Batas: SQLite satu node, tanpa backup/retensi/anchor eksternal; belum ada tool tulis yang memakai approval.
 - Kritik ChatGPT Berpikir: HOLD pilot/produksi; risiko anchor eksternal, SQLite SPOF/backup, approval belum end-to-end, TLS, konformansi. Urutan saran: konformansi protokol -> TLS/deployment+restore -> tool tulis ber-approval staging -> pilot data nyata.
+
+## Konformansi protokol MCP 2026-07-28 (25 Des 2026)
+- Sumber: dokumentasi SDK resmi modelcontextprotocol.io (stateless, server/discover, _meta per request, header routing, resultType, ttlMs/cacheScope, isError).
+- Gemini Neon: `protocol.py` validator envelope+header (error -32020/-32022/-32602) + 14 test.
+- Muse: bentuk hasil dispatcher 2026-07-28, penegakan envelope/header di HTTP, `scripts/conformance_sdk_client.py`.
+- Bukti: **120/120 test PASS**; klien **MCP Python SDK resmi 2.4.1** discover + list_tools (12) + call_tool kpi_analyze Rp4.000.000 = **CONFORMANCE PASS** terhadap server HTTP repo ini.
+- Batas: bukan suite konformansi resmi penuh; resources/prompts/subscriptions/MRTR belum; OAuth 2.1 belum (Bearer statis); TLS belum.
+- Kritik ChatGPT Berpikir: PARTIAL PASS konformansi, lanjut bersyarat read-only terbatas; urutan TLS/deployment -> OAuth 2.1 -> pilot data read-only -> tool tulis ber-approval.

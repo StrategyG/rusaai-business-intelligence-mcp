@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path as _P
+sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "src"))
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,7 +50,7 @@ class AuditWiringTest(unittest.TestCase):
             bad = _kpi()
             bad["params"]["arguments"]["tenant_id"] = "koperasi-02"
             resp2 = dispatcher.handle(bad)
-            self.assertIn("error", resp2)
+            self.assertTrue(resp2["result"]["isError"])
             self.assertEqual(log.count(), 2)
             self.assertTrue(log.verify())
             log.close()
