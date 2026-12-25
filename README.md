@@ -63,5 +63,6 @@ Bahasa Indonesia default, dan kontrak Verity
 
 ## Lisensi
 
-Belum diputuskan untuk repository ini. Sampai ada keputusan eksplisit,
-repository bersifat privat dan tidak ada lisensi open source yang dinyatakan.
+Belum diputuskan untuk repository ini. Repository bersifat publik untuk
+dibaca, tetapi sampai ada keputusan eksplisit tidak ada lisensi open source
+yang dinyatakan dan hak cipta tetap pada pemilik.
