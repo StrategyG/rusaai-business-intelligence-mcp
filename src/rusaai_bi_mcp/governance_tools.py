@@ -385,3 +385,47 @@ def adjust_multiple_testing(args: dict[str, Any]) -> dict[str, Any]:
         "adjusted_p_values": adjusted,
         "significant": significant,
     }
+
+# --- Persistensi + timestamp + looks server-side (kritik ChatGPT) ---
+import os as _os, sqlite3 as _sq, time as _time
+
+def _gov_db():
+    path = _os.environ.get("RUSA_BI_GOV_DB", "/tmp/rusa_bi_governance.db")
+    con = _sq.connect(path)
+    con.execute("CREATE TABLE IF NOT EXISTS plans(plan_id TEXT PRIMARY KEY, body TEXT, registered_at REAL)")
+    con.execute("CREATE TABLE IF NOT EXISTS looks(plan_id TEXT, ts REAL)")
+    return con
+
+def register_plan_persistent(args: dict) -> dict:
+    import json as _json
+    store: dict = {}
+    r = register_experiment_plan(args, store)
+    if r.get("status") not in ("ok", "locked") and "plan_id" not in r:
+        return r
+    pid = r["plan_id"]; now = _time.time()
+    con = _gov_db()
+    cur = con.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",
+                      (pid, _json.dumps(store.get(pid, args)), now))
+    con.commit()
+    row = con.execute("SELECT registered_at FROM plans WHERE plan_id=?", (pid,)).fetchone()
+    con.close()
+    return {"status": "locked", "plan_id": pid, "registered_at": row[0],
+            "already_existed": cur.rowcount == 0}
+
+def check_evaluation_persistent(args: dict) -> dict:
+    import json as _json
+    pid = args.get("plan_id", "")
+    con = _gov_db()
+    row = con.execute("SELECT body, registered_at FROM plans WHERE plan_id=?", (pid,)).fetchone()
+    if not row:
+        con.close(); return {"status": "blocked", "reason": "plan_not_found"}
+    con.execute("INSERT INTO looks VALUES(?,?)", (pid, _time.time())); con.commit()
+    looks = con.execute("SELECT COUNT(*) FROM looks WHERE plan_id=?", (pid,)).fetchone()[0]
+    con.close()
+    plan = _json.loads(row[0])
+    inner = plan.get("plan", plan)
+    store = {pid: plan}
+    r = check_evaluation_allowed({**args, "looks_so_far": looks}, store)
+    r["server_looks"] = looks
+    r["registered_at"] = row[1]
+    return r
