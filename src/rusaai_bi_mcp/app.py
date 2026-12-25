@@ -9,7 +9,12 @@ from __future__ import annotations
 
 from .calculation import calculate_npv
 from .context_policy_audit import TenantContext, require_scope
+from pathlib import Path
+
+from .data_gateway import CsvDataGateway
+from .data_quality import assess_rows
 from .dispatcher import Dispatcher
+from .semantic import compute_kpi
 
 
 def _make_business_context_get(authenticated_tenant_id: str | None):
@@ -86,10 +91,54 @@ def _investment_npv_calculate(arguments: dict) -> dict:
     )
 
 
-def build_dispatcher(authenticated_tenant_id: str | None = None) -> Dispatcher:
+def _make_kpi_analyze(authenticated_tenant_id: str | None, data_dir: str | Path | None):
+    """Vertical slice: CSV gateway -> data quality -> semantic KPI.
+
+    Tanpa tenant terautentikasi atau direktori data server, tool menolak:
+    argumen pemanggil tidak pernah menjadi bukti identitas.
+    """
+
+    def handler(arguments: dict) -> dict:
+        if authenticated_tenant_id is None:
+            raise PermissionError("authenticated_tenant_required")
+        if data_dir is None:
+            raise PermissionError("data_gateway_not_configured")
+        gateway = CsvDataGateway(data_dir)
+        loaded = gateway.load(
+            arguments.get("dataset_ref"),
+            authenticated_tenant_id=authenticated_tenant_id,
+        )
+        quality = assess_rows(loaded["rows"])
+        if quality["quality_status"] == "fail":
+            return {
+                "status": "data_quality_fail",
+                "data_quality": quality,
+                "source": loaded["source"],
+                "limitations": ["KPI tidak dihitung dari data yang gagal quality gate"],
+            }
+        kpi = compute_kpi(
+            arguments.get("metric_id"),
+            loaded["rows"],
+            arguments.get("period"),
+            target=arguments.get("target_idr"),
+        )
+        return {
+            "status": "ok",
+            "tenant_id": authenticated_tenant_id,
+            "kpi": kpi,
+            "data_quality": quality,
+            "source": loaded["source"],
+            "evidence_refs": [f"sha256:{loaded['source']['sha256']}"],
+        }
+
+    return handler
+
+
+def build_dispatcher(authenticated_tenant_id: str | None = None, data_dir: str | Path | None = None) -> Dispatcher:
     return Dispatcher(
         handlers={
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
+            "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }
     )

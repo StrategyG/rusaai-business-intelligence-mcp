@@ -1,0 +1,9 @@
+tenant_id,date,amount_idr,status,unit
+koperasi-01,2026-11-15,1000000,completed,keuangan
+koperasi-01,2026-12-02,1500000,completed,keuangan
+koperasi-01,2026-12-10,2000000,completed,keuangan
+koperasi-01,2026-12-18,750000,completed,penjualan
+koperasi-01,2026-12-20,250000,refunded,penjualan
+koperasi-01,2026-12-21,500000,cancelled,penjualan
+koperasi-01,2026-12-22,300000,pending,penjualan
+koperasi-02,2026-12-05,9999999,completed,keuangan

@@ -77,3 +77,18 @@ Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
   data + satu metrik, uji interoperabilitas MCP resmi lebih awal,
   persistensi approval/audit, Policy Engine nyata. Jangan menambah 10 tool
   P0 sebelum jalur itu terbukti.
+
+## Vertical slice 1 sumber + 1 metrik (25 Des 2026)
+
+- Gemini Neon: `semantic.py` (metrik revenue_net_monthly kpi-v1) +
+  `data_quality.py`. Muse: `data_gateway.py` CSV terkontrol (isolasi
+  tenant terautentikasi, anti-traversal/symlink, lineage SHA-256 atas
+  snapshot byte yang sama dengan yang diparsing), wiring `kpi_analyze`,
+  dataset contoh berlabel contoh.
+- Bukti: end-to-end hitungan tangan Desember Rp4.000.000 net, reproduksibel.
+- Kritik ChatGPT Berpikir: masih scaffolding, nilai BI NOT PROVEN,
+  hardening sebelum ekspansi. Diterapkan: kolom opsional transaction_id +
+  duplikat ID = quality fail (KPI ditahan), test symlink keluar direktori.
+- Gerbang berikutnya (belum): autentikasi transport nyata, kontrak
+  semantik refund disetujui pemilik keuangan, completeness/manifest
+  sumber, CI + konformansi MCP resmi, pilot data nyata terekonsiliasi.
