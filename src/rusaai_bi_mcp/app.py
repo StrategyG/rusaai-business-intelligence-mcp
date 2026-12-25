@@ -137,8 +137,25 @@ def _make_kpi_analyze(authenticated_tenant_id: str | None, data_dir: str | Path 
     return handler
 
 
-def build_dispatcher(authenticated_tenant_id: str | None = None, data_dir: str | Path | None = None) -> Dispatcher:
+def build_dispatcher(
+    authenticated_tenant_id: str | None = None,
+    data_dir: str | Path | None = None,
+    audit_log=None,
+    actor_id: str = "unknown",
+) -> Dispatcher:
+    audit_hook = None
+    if audit_log is not None:
+
+        def audit_hook(tool: str, arguments: dict, status: str) -> None:
+            audit_log.append(
+                tenant_id=authenticated_tenant_id or "unauthenticated",
+                actor_id=actor_id,
+                action=f"tools/call:{tool}:{status}",
+                payload={"arguments": arguments},
+            )
+
     return Dispatcher(
+        audit_hook=audit_hook,
         handlers={
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,

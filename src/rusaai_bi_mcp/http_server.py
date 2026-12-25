@@ -33,6 +33,7 @@ def make_server(
     allowed_origins: frozenset[str] = frozenset(),
     allowed_hosts: frozenset[str] | None = None,
     rate_limiter: SlidingWindowRateLimiter | None = None,
+    audit_log=None,
 ) -> ThreadingHTTPServer:
     limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
 
@@ -100,6 +101,8 @@ def make_server(
             dispatcher = build_dispatcher(
                 authenticated_tenant_id=identity.tenant_id,
                 data_dir=data_dir,
+                audit_log=audit_log,
+                actor_id=identity.actor_id,
             )
             self._send(200, dispatcher.handle(request))
 
