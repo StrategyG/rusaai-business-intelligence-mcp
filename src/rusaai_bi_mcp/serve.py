@@ -44,10 +44,16 @@ def _csv_env(name: str) -> frozenset[str] | None:
 
 def main() -> None:
     host = os.environ.get("RUSA_BI_HOST", "127.0.0.1")
-    port = int(os.environ.get("RUSA_BI_PORT", "8765"))
+    port = int(os.environ.get("PORT") or os.environ.get("RUSA_BI_PORT", "8765"))
     tokens_file = os.environ.get("RUSA_BI_TOKENS_FILE")
+    tokens_json = os.environ.get("RUSA_BI_TOKENS_JSON")
+    if tokens_json and not tokens_file:
+        import tempfile
+        fd, tokens_file = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "w") as fh:
+            fh.write(tokens_json)
     if not tokens_file:
-        raise SystemExit("RUSA_BI_TOKENS_FILE wajib diisi")
+        raise SystemExit("RUSA_BI_TOKENS_FILE atau RUSA_BI_TOKENS_JSON wajib diisi")
     audit_db = os.environ.get("RUSA_BI_AUDIT_DB")
     audit_log = PersistentAuditLog(audit_db) if audit_db else None
     server = make_server(
@@ -60,6 +66,7 @@ def main() -> None:
         audit_log=audit_log,
         tls_certfile=os.environ.get("RUSA_BI_TLS_CERT") or None,
         tls_keyfile=os.environ.get("RUSA_BI_TLS_KEY") or None,
+        tls_terminated_by_proxy=os.environ.get("RUSA_BI_TLS_TERMINATED_BY_PROXY") == "1",
     )
     scheme = "https" if os.environ.get("RUSA_BI_TLS_CERT") else "http"
     print(f"rusaai-bi-mcp {scheme}://{host}:{server.server_address[1]}/mcp", flush=True)
