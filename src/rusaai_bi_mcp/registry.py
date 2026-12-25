@@ -151,6 +151,10 @@ RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
         "RAG lokal: mencari potongan teks disertasi yang benar-benar terunduh di disk server, hasil wajib sitasi dokumen+halaman+sha256. Tanpa bukti relevan: needs_evidence. Hak komersial belum terverifikasi.",
         _schema(["query"], {"query": _STR, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
     ),
+    ToolDefinition("audit_promotion_predictability","Audit prediktabilitas jadwal promosi: Ljung-Box lag 7/14/21 + indeks 0-100. p>=0.05 bukan bukti acak.",_schema(["promo_days","observation_period_days"],{"promo_days":{"type":"array","items":{"type":"integer"}},"observation_period_days":{"type":"integer"}})),
+    ToolDefinition("calculate_promotion_habit_risk","Risiko kebiasaan promo dari rasio transaksi diskon.",_schema(["total_transactions","discounted_transactions"],{"total_transactions":{"type":"integer"},"discounted_transactions":{"type":"integer"}})),
+    ToolDefinition("evaluate_same_day_trigger","Kelayakan pemicu kampanye konteks AQI; provider+scale wajib, tanpa ambang WHO palsu.",_schema(["provider","scale"],{"provider":_STR,"scale":_STR,"aqi_value":{"type":"number"},"pm25":{"type":"number"},"category":_STR})),
+    ToolDefinition("map_ocean_to_funnel","Hipotesis OCEAN x funnel, provisional, profiling personal ditolak.",_schema([],{"funnel":_STR,"personal_profiling":{"type":"boolean"}})),
 )
 
 ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS

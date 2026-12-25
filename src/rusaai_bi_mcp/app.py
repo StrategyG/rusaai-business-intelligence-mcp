@@ -19,6 +19,7 @@ from .research_catalog import ResearchCatalog
 from .rights_registry import RightsRegistry
 from . import analysis_tools as _analysis
 from . import decision_tools as _decision
+from . import promotion_tools as _promo
 import json as _json
 
 
@@ -218,6 +219,10 @@ def build_dispatcher(
             "list_research_domains": lambda args: {"domains": catalog.domains()},
             "inspect_source_rights": _rights,
             "search_evidence": _evidence,
+            "audit_promotion_predictability": _promo.audit_promotion_predictability,
+            "calculate_promotion_habit_risk": _promo.calculate_promotion_habit_risk,
+            "evaluate_same_day_trigger": _promo.evaluate_same_day_trigger,
+            "map_ocean_to_funnel": _promo.map_ocean_to_funnel,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
