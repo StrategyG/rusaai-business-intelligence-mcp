@@ -159,6 +159,9 @@ RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
     ToolDefinition("evaluate_ab_test","Evaluasi A/B test z-test dua proporsi + CI.",_schema(["control_conversions","control_visitors","treatment_conversions","treatment_visitors"],{"control_conversions":{"type":"integer"},"control_visitors":{"type":"integer"},"treatment_conversions":{"type":"integer"},"treatment_visitors":{"type":"integer"}})),
     ToolDefinition("calculate_incremental_lift","Incremental contribution margin ternormalisasi.",_schema(["treatment_margin","control_margin","treatment_size","control_size"],{"treatment_margin":{"type":"number"},"control_margin":{"type":"number"},"treatment_size":{"type":"integer"},"control_size":{"type":"integer"}})),
     ToolDefinition("validate_marketing_compliance","Gerbang kepatuhan: urgensi palsu/klaim kesehatan/jaminan tanpa bukti ditolak.",_schema(["message"],{"message":_STR,"consent_basis":_STR,"evidence_refs":{"type":"array","items":_STR}})),
+    ToolDefinition("register_experiment_plan","Kunci plan eksperimen (hash) sebelum mulai.",_schema(["hypothesis","primary_metric","mde","alpha","power","allocation","unit","sample_size_per_group"],{"hypothesis":_STR,"primary_metric":_STR,"mde":{"type":"number"},"alpha":{"type":"number"},"power":{"type":"number"},"allocation":_STR,"unit":_STR,"sample_size_per_group":{"type":"integer"}})),
+    ToolDefinition("check_evaluation_allowed","Gerbang anti-peeking terhadap plan terkunci.",_schema(["plan_id","current_sample_per_group","primary_metric"],{"plan_id":_STR,"current_sample_per_group":{"type":"integer"},"primary_metric":_STR,"looks_so_far":{"type":"integer"}})),
+    ToolDefinition("adjust_multiple_testing","Koreksi Holm/Bonferroni/BH.",_schema(["p_values","method"],{"p_values":{"type":"array","items":{"type":"number"}},"method":_STR})),
 )
 
 ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS

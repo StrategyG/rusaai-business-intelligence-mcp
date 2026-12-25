@@ -21,6 +21,8 @@ from . import analysis_tools as _analysis
 from . import decision_tools as _decision
 from . import promotion_tools as _promo
 from . import experiment_tools as _exp
+from . import governance_tools as _gov
+_GOV_STORE: dict = {}
 import json as _json
 
 
@@ -228,6 +230,9 @@ def build_dispatcher(
             "evaluate_ab_test": _exp.evaluate_ab_test,
             "calculate_incremental_lift": _exp.calculate_incremental_lift,
             "validate_marketing_compliance": _promo.validate_marketing_compliance,
+            "register_experiment_plan": lambda a: _gov.register_experiment_plan(a, _GOV_STORE),
+            "check_evaluation_allowed": lambda a: _gov.check_evaluation_allowed(a, _GOV_STORE),
+            "adjust_multiple_testing": _gov.adjust_multiple_testing,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
