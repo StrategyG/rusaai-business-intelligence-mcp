@@ -57,6 +57,16 @@ class Dispatcher:
                 }
             elif method == "tools/call":
                 result = self._call(params)
+            elif method == "resources/list":
+                result = {"resultType": "complete", "ttlMs": 0,
+                          "cacheScope": "private", "resources": RESOURCES}
+            elif method == "resources/read":
+                result = self._read_resource(params)
+            elif method == "prompts/list":
+                result = {"resultType": "complete", "ttlMs": 0,
+                          "cacheScope": "private", "prompts": PROMPTS}
+            elif method == "prompts/get":
+                result = self._get_prompt(params)
             elif method == "ping":
                 result = {"resultType": "complete"}
             else:
@@ -75,11 +85,10 @@ class Dispatcher:
             "ttlMs": 0,
             "cacheScope": "private",
             "supportedVersions": list(SUPPORTED_VERSIONS),
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}},
             "instructions": (
                 "Business Intelligence MCP: 16 dari 16 tool terpasang "
-                "(business_context_get, kpi_analyze, investment_npv_calculate); "
-                "tool lain menjawab isError tool_not_implemented. "
+"tool tanpa evidence menjawab needs_evidence, tidak mengarang. "
                 "Data contoh belum data organisasi nyata."
             ),
             "_meta": {
@@ -89,6 +98,32 @@ class Dispatcher:
                 }
             },
         }
+
+    def _read_resource(self, params: dict) -> dict:
+        uri = params.get("uri")
+        if uri not in _RESOURCE_TEXT:
+            raise ValueError(f"resource tidak dikenal: {uri}")
+        mime = next(r["mimeType"] for r in RESOURCES if r["uri"] == uri)
+        return {"resultType": "complete", "ttlMs": 0, "cacheScope": "private",
+                "contents": [{"uri": uri, "mimeType": mime,
+                              "text": _RESOURCE_TEXT[uri]}]}
+
+    def _get_prompt(self, params: dict) -> dict:
+        name = params.get("name")
+        args = params.get("arguments") or {}
+        known = {p["name"] for p in PROMPTS}
+        if name not in known:
+            raise ValueError(f"prompt tidak dikenal: {name}")
+        question = args.get("question", "")
+        text = (
+            f"Pertanyaan: {question}\n"
+            "Gunakan tool MCP. Pisahkan bukti, inferensi, asumsi. "
+            "Tanpa evidence jawab needs_evidence, jangan mengarang angka "
+            "atau kutipan. Rekomendasi pending approval manusia."
+        )
+        return {"resultType": "complete", "description": name,
+                "messages": [{"role": "user",
+                              "content": {"type": "text", "text": text}}]}
 
     def _call(self, params: dict) -> dict:
         name = params.get("name")
@@ -149,3 +184,45 @@ class Dispatcher:
         if data:
             error["data"] = data
         return {"jsonrpc": "2.0", "id": req_id, "error": error}
+
+
+RESOURCES = [
+    {"uri": "sme-marketplace://catalog/summary", "name": "Ringkasan katalog disertasi",
+     "mimeType": "application/json"},
+    {"uri": "sme-marketplace://taxonomy/research-domains", "name": "8 domain riset",
+     "mimeType": "application/json"},
+    {"uri": "sme-marketplace://policies/rights", "name": "Kebijakan hak sumber",
+     "mimeType": "text/plain"},
+    {"uri": "sme-marketplace://system/capabilities", "name": "Kapabilitas server",
+     "mimeType": "application/json"},
+]
+
+_RESOURCE_TEXT = {
+    "sme-marketplace://catalog/summary": json.dumps(
+        {"records": 18, "document_status": "CATALOG_ONLY",
+         "rights": {"VERIFIED_ALLOWED": 0, "RESTRICTED": 4, "UNKNOWN": 14}}),
+    "sme-marketplace://taxonomy/research-domains": json.dumps(
+        ["SME E-Commerce & Marketplace", "Business Intelligence & Analytics",
+         "Digital Marketing", "Financial Management & Profitability",
+         "Supply Chain & Inventory", "Customer Intelligence",
+         "AI & Decision Support System", "Strategic Management"]),
+    "sme-marketplace://policies/rights": (
+        "UNKNOWN bukan izin. Ingestion full-text ditolak sampai hak "
+        "terverifikasi per item. Metadata katalog saja yang aktif."),
+    "sme-marketplace://system/capabilities": json.dumps(
+        {"tools": 16, "protocol": "2026-07-28",
+         "limitations": ["data contoh/sintetis", "full-text tertutup hak"]}),
+}
+
+PROMPTS = [
+    {"name": "research_question_analysis",
+     "description": "Analisis pertanyaan riset berbasis katalog, pisahkan bukti/inferensi/asumsi",
+     "arguments": [{"name": "question", "required": True}]},
+    {"name": "sme_marketplace_diagnosis",
+     "description": "Diagnosis bisnis marketplace: needs_evidence bila data belum ada",
+     "arguments": [{"name": "question", "required": True},
+                   {"name": "period", "required": True}]},
+    {"name": "evidence_based_business_recommendation",
+     "description": "Rekomendasi hanya dari evidence terlampir, pending approval manusia",
+     "arguments": [{"name": "question", "required": True}]},
+]
