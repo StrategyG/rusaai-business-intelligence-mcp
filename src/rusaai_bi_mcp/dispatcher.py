@@ -77,7 +77,7 @@ class Dispatcher:
             "supportedVersions": list(SUPPORTED_VERSIONS),
             "capabilities": {"tools": {"listChanged": False}},
             "instructions": (
-                "Business Intelligence MCP: 7 dari 16 tool terpasang (3 BI P0 + 4 katalog riset) "
+                "Business Intelligence MCP: 16 dari 16 tool terpasang "
                 "(business_context_get, kpi_analyze, investment_npv_calculate); "
                 "tool lain menjawab isError tool_not_implemented. "
                 "Data contoh belum data organisasi nyata."
