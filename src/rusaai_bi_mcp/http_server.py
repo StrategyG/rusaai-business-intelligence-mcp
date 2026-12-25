@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .app import build_dispatcher
-from .auth import TokenStore
+from .auth import AuthIdentity, TokenStore
 from .protocol import ProtocolError, validate_envelope, validate_http_headers
 from .rate_limit import SlidingWindowRateLimiter
 
@@ -39,6 +39,8 @@ def make_server(
     audit_log=None,
     tls_certfile: str | None = None,
     tls_keyfile: str | None = None,
+    oauth_validator=None,
+    resource_url: str | None = None,
 ) -> ThreadingHTTPServer:
     limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
 
@@ -57,7 +59,13 @@ def make_server(
             self.wfile.write(body)
 
         def do_GET(self):  # noqa: N802
-            if self.path == "/healthz":
+            if self.path == "/.well-known/oauth-protected-resource" and oauth_validator is not None:
+                self._send(200, {
+                    "resource": resource_url,
+                    "authorization_servers": [oauth_validator.issuer],
+                    "bearer_methods_supported": ["header"],
+                })
+            elif self.path == "/healthz":
                 self._send(200, {"status": "ok"})
             else:
                 self._send(404, {"error": "not_found"})
@@ -76,6 +84,8 @@ def make_server(
                 self._send(403, {"error": "origin_denied"})
                 return
             identity = token_store.authenticate(self.headers.get("Authorization"))
+            if identity is None and oauth_validator is not None:
+                identity = _oauth_identity(oauth_validator, self.headers.get("Authorization"))
             if identity is None:
                 self._send(401, {"error": "unauthorized"})
                 return
@@ -120,6 +130,19 @@ def make_server(
                     },
                 )
                 return
+            if request.get("method") == "tools/call":
+                tool_name = (request.get("params") or {}).get("name", "")
+                required = (
+                    "research.read"
+                    if tool_name in {
+                        "search_dissertations", "get_dissertation",
+                        "list_research_domains", "inspect_source_rights",
+                    }
+                    else "bi.read"
+                )
+                if required not in identity.scopes:
+                    self._send(403, {"error": "insufficient_scope", "required": required})
+                    return
             dispatcher = build_dispatcher(
                 authenticated_tenant_id=identity.tenant_id,
                 data_dir=data_dir,
@@ -141,3 +164,21 @@ def make_server(
             "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
         )
     return server
+
+
+def _oauth_identity(validator, authorization: str | None):
+    """Validasi JWT OAuth; gagal -> None (401), tanpa membocorkan sebab."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    try:
+        from .oauth_resource import identity_from_claims
+
+        claims = validator.validate(authorization[7:].strip())
+        ident = identity_from_claims(claims)
+    except Exception:
+        return None
+    return AuthIdentity(
+        tenant_id=ident["tenant_id"],
+        actor_id=ident["actor_id"],
+        scopes=tuple(ident["scopes"]),
+    )
