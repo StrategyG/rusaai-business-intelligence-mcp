@@ -1,0 +1,74 @@
+"""Audit persisten terpasang di jalur tools/call, tahan restart."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from rusaai_bi_mcp.app import build_dispatcher
+from rusaai_bi_mcp.persistent_store import PersistentAuditLog
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def _kpi():
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "kpi_analyze",
+            "arguments": {
+                "tenant_id": "koperasi-01",
+                "metric_id": "revenue_net_monthly",
+                "period": "2026-12",
+                "dataset_ref": "contoh-transaksi.csv",
+            },
+        },
+    }
+
+
+class AuditWiringTest(unittest.TestCase):
+    def test_audit_tercatat_dan_tahan_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / "audit.db")
+            log = PersistentAuditLog(db)
+            dispatcher = build_dispatcher(
+                authenticated_tenant_id="koperasi-01",
+                data_dir=EXAMPLES,
+                audit_log=log,
+                actor_id="actor-a",
+            )
+            resp = dispatcher.handle(_kpi())
+            self.assertIn("result", resp)
+            # Panggilan gagal juga tercatat
+            bad = _kpi()
+            bad["params"]["arguments"]["tenant_id"] = "koperasi-02"
+            resp2 = dispatcher.handle(bad)
+            self.assertIn("error", resp2)
+            self.assertEqual(log.count(), 2)
+            self.assertTrue(log.verify())
+            log.close()
+            reopened = PersistentAuditLog(db)
+            self.assertEqual(reopened.count(), 2)
+            self.assertTrue(reopened.verify())
+            reopened.close()
+
+    def test_audit_gagal_fail_closed(self):
+        class BrokenLog:
+            def append(self, **kwargs):
+                raise OSError("disk penuh")
+
+        dispatcher = build_dispatcher(
+            authenticated_tenant_id="koperasi-01",
+            data_dir=EXAMPLES,
+            audit_log=BrokenLog(),
+            actor_id="actor-a",
+        )
+        with self.assertRaises(OSError):
+            dispatcher.handle(_kpi())
+
+
+if __name__ == "__main__":
+    unittest.main()

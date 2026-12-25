@@ -100,3 +100,10 @@ Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
 - Bukti: **93/93 test PASS** termasuk server HTTP nyata (tanpa token 401, token salah 401, token B minta tenant A ditolak, Origin asing 403, content-type salah 415).
 - Batas: bukan klaim patuh Streamable HTTP MCP 2026-07-28; TLS/rotasi token deployment; run CI GitHub bergantung keberhasilan push workflow (scope token).
 - Kritik ChatGPT Berpikir (09:39-09:41 WIB): PARTIAL HARDENING, BLOCKED FOR REAL-DATA PILOT; risiko TLS, isolasi lapisan data, siklus hidup token, audit in-memory, DoS. Diterapkan sekarang: expiry token + validasi Host allowlist (94/94 PASS). Urutan disarankan peninjau: prasyarat keamanan -> persistensi audit -> konformansi protokol -> pilot data nyata.
+
+## Persistensi audit + approval (25 Des 2026)
+- Gemini Neon: `persistent_store.py` (PersistentAuditLog hash-chain SQLite WAL/FULL, payload hanya hash; PersistentApprovalLedger anti-replay hash-only) + test tahan-restart/manipulasi.
+- Muse: audit hook fail-closed di dispatcher, wiring tenant+actor dari token HTTP, test wiring.
+- Bukti: **105/105 test PASS**.
+- Batas: SQLite satu node, tanpa backup/retensi/anchor eksternal; belum ada tool tulis yang memakai approval.
+- Kritik ChatGPT Berpikir: HOLD pilot/produksi; risiko anchor eksternal, SQLite SPOF/backup, approval belum end-to-end, TLS, konformansi. Urutan saran: konformansi protokol -> TLS/deployment+restore -> tool tulis ber-approval staging -> pilot data nyata.

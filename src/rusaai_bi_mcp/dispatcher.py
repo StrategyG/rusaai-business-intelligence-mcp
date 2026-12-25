@@ -18,7 +18,15 @@ Handler = Callable[[dict], dict]
 
 
 class Dispatcher:
-    def __init__(self, handlers: dict[str, Handler] | None = None) -> None:
+    def __init__(
+        self,
+        handlers: dict[str, Handler] | None = None,
+        audit_hook: Callable[[str, dict, str], None] | None = None,
+    ) -> None:
+        # audit_hook(tool, arguments, status): dipanggil untuk setiap
+        # tools/call (sukses maupun gagal). Kegagalan hook = fail-closed:
+        # hasil tool tidak dikembalikan tanpa jejak audit.
+        self._audit_hook = audit_hook
         self._handlers: dict[str, Handler] = dict(handlers or {})
         for name in self._handlers:
             if get_tool(name) is None:
@@ -71,11 +79,22 @@ class Dispatcher:
             raise ValueError("arguments harus object")
         handler = self._handlers.get(name)
         if handler is None:
+            self._audit(name, arguments, "not_implemented")
             raise ToolNotImplementedError(name)
-        output = handler(arguments)
+        try:
+            output = handler(arguments)
+        except Exception:
+            self._audit(name, arguments, "error")
+            raise
         if not isinstance(output, dict):
+            self._audit(name, arguments, "invalid_output")
             raise ToolError("invalid_tool_output", f"output {name} harus object")
+        self._audit(name, arguments, "ok")
         return {"tool": name, "output": output}
+
+    def _audit(self, name: str, arguments: dict, status: str) -> None:
+        if self._audit_hook is not None:
+            self._audit_hook(name, arguments, status)
 
     @staticmethod
     def _error(req_id: Any, code: int, message: str, data: dict | None = None) -> dict:
