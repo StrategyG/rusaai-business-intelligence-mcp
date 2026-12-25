@@ -1,0 +1,106 @@
+"""Transport HTTP terautentikasi untuk dispatcher internal.
+
+Batas jujur: ini BUKAN klaim kepatuhan Streamable HTTP MCP 2026-07-28.
+Yang ditegakkan di sini:
+- Bearer token wajib; tenant diturunkan dari token, bukan argumen klien.
+- Origin (bila ada) wajib ada di allowlist; tanpa allowlist, Origin
+  apa pun ditolak (anti DNS-rebinding dasar).
+- Batas ukuran body, Content-Type JSON, rate limit per tenant.
+- Respons JSON-RPC yang sama dengan dispatcher stdio.
+TLS wajib di lapisan deployment (reverse proxy) — server ini HTTP polos
+untuk jaringan lokal/terisolasi.
+"""
+
+from __future__ import annotations
+
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .app import build_dispatcher
+from .auth import TokenStore
+from .rate_limit import SlidingWindowRateLimiter
+
+MAX_BODY_BYTES = 1_000_000
+
+
+def make_server(
+    host: str,
+    port: int,
+    *,
+    token_store: TokenStore,
+    data_dir: str | Path | None = None,
+    allowed_origins: frozenset[str] = frozenset(),
+    allowed_hosts: frozenset[str] | None = None,
+    rate_limiter: SlidingWindowRateLimiter | None = None,
+) -> ThreadingHTTPServer:
+    limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format, *args):  # noqa: A002 - jangan log header/token
+            pass
+
+        def _send(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):  # noqa: N802
+            if self.path == "/healthz":
+                self._send(200, {"status": "ok"})
+            else:
+                self._send(404, {"error": "not_found"})
+
+        def do_POST(self):  # noqa: N802
+            if self.path != "/mcp":
+                self._send(404, {"error": "not_found"})
+                return
+            if allowed_hosts is not None:
+                host = (self.headers.get("Host") or "").split(":")[0].lower()
+                if host not in allowed_hosts:
+                    self._send(403, {"error": "host_denied"})
+                    return
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in allowed_origins:
+                self._send(403, {"error": "origin_denied"})
+                return
+            identity = token_store.authenticate(self.headers.get("Authorization"))
+            if identity is None:
+                self._send(401, {"error": "unauthorized"})
+                return
+            if not limiter.allow(identity.tenant_id):
+                self._send(429, {"error": "rate_limited"})
+                return
+            content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+            if content_type != "application/json":
+                self._send(415, {"error": "content_type_must_be_application_json"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self._send(400, {"error": "invalid_content_length"})
+                return
+            if length <= 0 or length > MAX_BODY_BYTES:
+                self._send(413, {"error": "body_too_large_or_empty"})
+                return
+            raw = self.rfile.read(length)
+            try:
+                request = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send(400, {"error": "parse_error"})
+                return
+            if not isinstance(request, dict):
+                self._send(400, {"error": "request_must_be_object"})
+                return
+            dispatcher = build_dispatcher(
+                authenticated_tenant_id=identity.tenant_id,
+                data_dir=data_dir,
+            )
+            self._send(200, dispatcher.handle(request))
+
+    return ThreadingHTTPServer((host, port), Handler)

@@ -25,7 +25,7 @@ class TenantSpoofingTest(unittest.TestCase):
     def test_authenticated_tenant_cannot_read_other_tenant(self):
         dispatcher = build_dispatcher(authenticated_tenant_id="tenant-a")
         resp = call(dispatcher, "business_context_get", {"tenant_id": "tenant-b"})
-        self.assertEqual(resp["error"]["data"]["code"], "invalid_params")
+        self.assertEqual(resp["error"]["data"]["code"], "cross_tenant_access_denied")
         self.assertIn("cross_tenant_access_denied", resp["error"]["message"])
 
     def test_authenticated_tenant_reads_own_context_verified(self):

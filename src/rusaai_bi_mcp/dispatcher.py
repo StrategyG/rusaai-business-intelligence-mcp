@@ -42,7 +42,9 @@ class Dispatcher:
                 return self._error(req_id, -32601, f"method tidak dikenal: {method}")
         except ToolError as exc:
             return self._error(req_id, -32000, exc.message, {"code": exc.code})
-        except (ValueError, PermissionError) as exc:
+        except PermissionError as exc:
+            return self._error(req_id, -32001, str(exc), {"code": str(exc)})
+        except ValueError as exc:
             return self._error(req_id, -32602, str(exc), {"code": "invalid_params"})
         return {"jsonrpc": "2.0", "id": req_id, "result": result}
 

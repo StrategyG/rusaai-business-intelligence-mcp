@@ -92,3 +92,11 @@ Muse. Gemini tidak mengelola akun/repo dan tidak memutuskan merge.
 - Gerbang berikutnya (belum): autentikasi transport nyata, kontrak
   semantik refund disetujui pemilik keuangan, completeness/manifest
   sumber, CI + konformansi MCP resmi, pilot data nyata terekonsiliasi.
+
+## Hardening CI + autentikasi transport (25 Des 2026)
+- Gemini Neon: `auth.py` (TokenStore hash-only, compare_digest) + `rate_limit.py` (sliding window thread-safe) + test.
+- Muse: `http_server.py` (Bearer wajib, tenant dari token, Origin allowlist, batas body 1MB, rate limit per tenant, healthz), `.github/workflows/ci.yml` (Python 3.11/3.12 + secret scan), `scripts/ci-local.sh`.
+- Temuan uji integrasi: `kpi_analyze` semula mengabaikan argumen tenant yang berbeda (mengembalikan data tenant sendiri, aman tapi tidak konsisten); diperbaiki menjadi penolakan `cross_tenant_access_denied`, dan kode error PermissionError kini diteruskan apa adanya oleh dispatcher.
+- Bukti: **93/93 test PASS** termasuk server HTTP nyata (tanpa token 401, token salah 401, token B minta tenant A ditolak, Origin asing 403, content-type salah 415).
+- Batas: bukan klaim patuh Streamable HTTP MCP 2026-07-28; TLS/rotasi token deployment; run CI GitHub bergantung keberhasilan push workflow (scope token).
+- Kritik ChatGPT Berpikir (09:39-09:41 WIB): PARTIAL HARDENING, BLOCKED FOR REAL-DATA PILOT; risiko TLS, isolasi lapisan data, siklus hidup token, audit in-memory, DoS. Diterapkan sekarang: expiry token + validasi Host allowlist (94/94 PASS). Urutan disarankan peninjau: prasyarat keamanan -> persistensi audit -> konformansi protokol -> pilot data nyata.

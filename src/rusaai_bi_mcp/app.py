@@ -103,6 +103,9 @@ def _make_kpi_analyze(authenticated_tenant_id: str | None, data_dir: str | Path 
             raise PermissionError("authenticated_tenant_required")
         if data_dir is None:
             raise PermissionError("data_gateway_not_configured")
+        requested = arguments.get("tenant_id")
+        if requested is not None and requested != authenticated_tenant_id:
+            raise PermissionError("cross_tenant_access_denied")
         gateway = CsvDataGateway(data_dir)
         loaded = gateway.load(
             arguments.get("dataset_ref"),
