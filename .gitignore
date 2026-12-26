@@ -27,6 +27,7 @@ build/
 *.sqlite
 *.sqlite3
 data/
+!data/research_catalog.json
 logs/
 *.log
 

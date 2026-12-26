@@ -243,19 +243,27 @@ def build_dispatcher(
 _CATALOG_CACHE = None
 
 
+def _research_catalog_path() -> Path:
+    """Katalog riset: utamakan data/research_catalog.json (repo lokal),
+    fallback salinan dalam paket (image Docker; builder SnapDeploy
+    mengecualikan folder data/ yang terdaftar di .gitignore)."""
+    repo_path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
+    if repo_path.exists():
+        return repo_path
+    return Path(__file__).resolve().parent / "research_catalog.json"
+
+
 def _load_research_catalog() -> ResearchCatalog:
-    """Muat katalog riset dari data/research_catalog.json (metadata saja)."""
+    """Muat katalog riset (metadata saja)."""
     global _CATALOG_CACHE
     if _CATALOG_CACHE is None:
-        path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
-        data = _json.loads(path.read_text(encoding="utf-8"))
+        data = _json.loads(_research_catalog_path().read_text(encoding="utf-8"))
         _CATALOG_CACHE = ResearchCatalog(data["records"])
     return _CATALOG_CACHE
 
 
 def _catalog_records() -> list:
-    path = Path(__file__).resolve().parents[2] / "data" / "research_catalog.json"
-    return _json.loads(path.read_text(encoding="utf-8"))["records"]
+    return _json.loads(_research_catalog_path().read_text(encoding="utf-8"))["records"]
 
 
 def _make_financial(authenticated_tenant_id, data_dir):

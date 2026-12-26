@@ -3,7 +3,8 @@ RUN useradd --create-home --uid 10001 rusaai
 WORKDIR /app
 COPY src/ /app/src/
 COPY examples/ /app/examples/
-COPY data/ /app/data/
+# Katalog riset ikut paket src/rusaai_bi_mcp/research_catalog.json
+# (folder data/ dikecualikan builder karena .gitignore).
 ENV PYTHONPATH=/app/src \
     RUSA_BI_HOST=0.0.0.0 \
     RUSA_BI_PORT=8765 \
