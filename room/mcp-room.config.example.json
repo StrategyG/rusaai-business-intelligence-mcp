@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "rusaai-room": {
+      "command": "python3",
+      "args": ["-m", "rusaai_moderator.mcp_room"],
+      "cwd": "/path/ke/rusaai-moderator-diskusi-20261227",
+      "env": {"RUSA_ROOM_ROOT": "/path/ke/rooms-mcp"}
+    }
+  }
+}
