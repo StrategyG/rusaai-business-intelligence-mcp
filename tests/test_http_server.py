@@ -135,6 +135,21 @@ class HttpServerTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["code"], -32602)
 
+    def test_search_evidence_butuh_research_read(self):
+        # Token hanya bi.read tidak boleh mengakses RAG riset.
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "search_evidence",
+                "arguments": {"query": "crm"},
+            },
+        }
+        status, body = self._post(payload, token=TOKEN_A)
+        self.assertEqual(status, 403)
+        self.assertEqual(body["required"], "research.read")
+
     def test_content_type_salah_ditolak(self):
         status, _ = self._post(
             self._kpi_call(), token=TOKEN_A, content_type="text/plain"
