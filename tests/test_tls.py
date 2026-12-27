@@ -84,15 +84,19 @@ class TlsTest(unittest.TestCase):
                         "Mcp-Method": "server/discover",
                     },
                 )
+                # Server mengirim "Connection: close"; http.client menutup
+                # soket begitu respons diterima (conn.sock menjadi None).
+                # Tangkap versi TLS sesudah request terkirim, sebelum
+                # getresponse().
+                self.assertIsNotNone(conn.sock)
+                tls_version = conn.sock.version()
                 resp = conn.getresponse()
                 payload = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(resp.status, 200)
                 self.assertEqual(
                     payload["result"]["supportedVersions"], ["2026-07-28"]
                 )
-                self.assertGreaterEqual(
-                    conn.sock.version(), "TLSv1.2"
-                )
+                self.assertGreaterEqual(tls_version, "TLSv1.2")
                 conn.close()
             finally:
                 server.shutdown()

@@ -26,6 +26,17 @@ from .rate_limit import SlidingWindowRateLimiter
 
 MAX_BODY_BYTES = 1_000_000
 
+# Tool riset wajib scope research.read; sisanya bi.read (deny-by-default).
+RESEARCH_TOOLS = frozenset(
+    {
+        "search_dissertations",
+        "get_dissertation",
+        "list_research_domains",
+        "inspect_source_rights",
+        "search_evidence",
+    }
+)
+
 
 def make_server(
     host: str,
@@ -136,14 +147,9 @@ def make_server(
             if request.get("method") == "tools/call":
                 tool_name = (request.get("params") or {}).get("name", "")
                 required = (
-                    "research.read"
-                    if tool_name in {
-                        "search_dissertations", "get_dissertation",
-                        "list_research_domains", "inspect_source_rights",
-                    }
-                    else "bi.read"
+                    "research.read" if tool_name in RESEARCH_TOOLS else "bi.read"
                 )
-                if required not in identity.scopes:
+                if required not in identity.scopes and "*" not in identity.scopes:
                     self._send(403, {"error": "insufficient_scope", "required": required})
                     return
             dispatcher = build_dispatcher(
@@ -154,18 +160,28 @@ def make_server(
             )
             self._send(200, dispatcher.handle(request))
 
-    server = ThreadingHTTPServer((host, port), Handler)
-    if tls_certfile or tls_keyfile:
-        if not (tls_certfile and tls_keyfile):
-            raise ValueError("tls_certfile dan tls_keyfile wajib berpasangan")
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain(tls_certfile, tls_keyfile)
-        server.socket = context.wrap_socket(server.socket, server_side=True)
-    elif host not in ("127.0.0.1", "localhost", "::1") and not tls_terminated_by_proxy:
+    # Validasi sebelum bind: penolakan tidak boleh membocorkan soket
+    # yang sudah terikat (ResourceWarning + port tertahan).
+    if bool(tls_certfile) != bool(tls_keyfile):
+        raise ValueError("tls_certfile dan tls_keyfile wajib berpasangan")
+    if (
+        not tls_certfile
+        and host not in ("127.0.0.1", "localhost", "::1")
+        and not tls_terminated_by_proxy
+    ):
         raise ValueError(
             "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
         )
+    server = ThreadingHTTPServer((host, port), Handler)
+    if tls_certfile and tls_keyfile:
+        try:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.load_cert_chain(tls_certfile, tls_keyfile)
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+        except Exception:
+            server.server_close()
+            raise
     return server
 
 
