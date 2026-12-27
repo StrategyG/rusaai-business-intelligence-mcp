@@ -14,6 +14,7 @@ ditolak untuk host non-loopback.
 
 from __future__ import annotations
 
+import datetime
 import json
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,10 +22,34 @@ from pathlib import Path
 
 from .app import build_dispatcher
 from .auth import AuthIdentity, TokenStore
-from .protocol import ProtocolError, validate_envelope, validate_http_headers
+from .protocol import (ProtocolError, parse_strict_json,
+                       validate_envelope, validate_http_headers)
 from .rate_limit import SlidingWindowRateLimiter
 
 MAX_BODY_BYTES = 1_000_000
+
+
+def validate_tls_certfile(certfile: str, *, now=None) -> dict:
+    """Validasi lokal sertifikat TLS: bisa dibaca, belum kedaluwarsa.
+
+    Mengembalikan {"not_after": iso, "days_left": int}. Raise ValueError
+    bila kedaluwarsa/tidak terbaca. Tidak memvalidasi rantai kepercayaan
+    CA publik (itu tugas klien/ACME); sertifikat produksi tetap BLOCKED
+    sampai diterbitkan CA tepercaya untuk domain nyata.
+    """
+    try:
+        info = ssl._ssl._test_decode_cert(certfile)
+    except Exception as exc:
+        raise ValueError(f"sertifikat TLS tidak terbaca: {exc}") from exc
+    not_after = datetime.datetime.strptime(
+        info["notAfter"], "%b %d %H:%M:%S %Y %Z"
+    ).replace(tzinfo=datetime.timezone.utc)
+    current = now or datetime.datetime.now(datetime.timezone.utc)
+    days_left = (not_after - current).days
+    if days_left < 0:
+        raise ValueError("sertifikat TLS kedaluwarsa")
+    return {"not_after": not_after.isoformat(), "days_left": days_left}
+
 
 # Tool riset wajib scope research.read; sisanya bi.read (deny-by-default).
 RESEARCH_TOOLS = frozenset(
@@ -63,7 +88,7 @@ def make_server(
             pass
 
         def _send(self, status: int, payload: dict) -> None:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -120,8 +145,8 @@ def make_server(
                 return
             raw = self.rfile.read(length)
             try:
-                request = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                request = parse_strict_json(raw.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError, RecursionError):
                 self._send(400, {"error": "parse_error"})
                 return
             if not isinstance(request, dict):
@@ -177,6 +202,7 @@ def make_server(
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.minimum_version = ssl.TLSVersion.TLSv1_2
+            validate_tls_certfile(tls_certfile)
             context.load_cert_chain(tls_certfile, tls_keyfile)
             server.socket = context.wrap_socket(server.socket, server_side=True)
         except Exception:

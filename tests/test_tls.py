@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from rusaai_bi_mcp.auth import AuthIdentity, TokenStore
-from rusaai_bi_mcp.http_server import make_server
+from rusaai_bi_mcp.http_server import make_server, validate_tls_certfile
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 TOKEN = "token-contoh-tls-bukan-rahasia"
@@ -101,6 +101,22 @@ class TlsTest(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+
+    def test_validate_certfile_expiry(self):
+        import datetime
+        with tempfile.TemporaryDirectory() as tmp:
+            cert = str(Path(tmp) / "cert.pem"); key = str(Path(tmp) / "key.pem")
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-keyout",key,
+                            "-out",cert,"-days","30","-nodes","-subj","/CN=localhost"],
+                           check=True, capture_output=True)
+            info = validate_tls_certfile(cert)
+            self.assertGreaterEqual(info["days_left"], 28)
+            future = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=60)
+            with self.assertRaises(ValueError):
+                validate_tls_certfile(cert, now=future)
+            with self.assertRaises(ValueError):
+                validate_tls_certfile(str(Path(tmp) / "tidak-ada.pem"))
 
 
 if __name__ == "__main__":

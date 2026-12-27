@@ -178,6 +178,8 @@ def build_dispatcher(
                 "warnings": ["Metadata katalog saja (CATALOG_ONLY); full-text belum terverifikasi."]}
 
     def _get(args):
+        if not isinstance(args.get("dissertation_id"), str) or not args["dissertation_id"].strip():
+            raise ValueError("dissertation_id_required")
         rec = catalog.get(args["dissertation_id"])
         if rec is None:
             raise ValueError("dissertation_not_found")
@@ -194,9 +196,16 @@ def build_dispatcher(
                     "limitations": ["RUSA_BI_RAG_DIR belum diatur di server"]}
         if docs_dir not in _rag_cache:
             _rag_cache[docs_dir] = LocalRag(docs_dir)
-        return _rag_cache[docs_dir].search(args["query"], args.get("limit", 5))
+        if not isinstance(args.get("query"), str) or not args["query"].strip():
+            raise ValueError("query_required")
+        limit = args.get("limit", 5)
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
+            raise ValueError("limit_must_be_integer_1_20")
+        return _rag_cache[docs_dir].search(args["query"], limit)
 
     def _rights(args):
+        if not isinstance(args.get("dissertation_id"), str) or not args["dissertation_id"].strip():
+            raise ValueError("dissertation_id_required")
         rec = rights_registry.get(args["dissertation_id"])
         if rec is None:
             raise ValueError("dissertation_not_found")

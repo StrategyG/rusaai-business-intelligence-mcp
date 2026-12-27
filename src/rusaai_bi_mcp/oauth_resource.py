@@ -86,10 +86,16 @@ def b64url_decode(s: str) -> bytes:
         raise ValueError("Gagal mendekode Base64URL.") from exc
 
 
+MIN_RSA_BITS = 2048
+MAX_TOKEN_CHARS = 8192
+
+
 def verify_rs256(
     signing_input: bytes,
     signature: bytes,
     jwk: dict[str, Any],
+    *,
+    min_bits: int = MIN_RSA_BITS,
 ) -> bool:
     """Memverifikasi tanda tangan JWT RS256 (PKCS#1 v1.5 SHA-256) murni Python.
 
@@ -138,6 +144,8 @@ def verify_rs256(
     e = int.from_bytes(e_bytes, "big")
     if n <= 1 or e < 3 or (e % 2 == 0) or e >= n:
         return False
+    if n.bit_length() < min_bits:
+        return False  # modulus kecil mudah difaktorkan; tolak <2048 bit
 
     modulus_len = (n.bit_length() + 7) // 8
     if len(signature) != modulus_len:
@@ -164,6 +172,15 @@ def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"Konstanta JSON tidak diizinkan: {value}")
 
 
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"Kunci JSON duplikat: {k}")
+        obj[k] = v
+    return obj
+
+
 def _decode_json_object(segment_b64: str) -> dict[str, Any]:
     """Mendekode segmen Base64URL JWT menjadi objek JSON (dict)."""
     if not segment_b64:
@@ -173,6 +190,7 @@ def _decode_json_object(segment_b64: str) -> dict[str, Any]:
         obj = json.loads(
             raw.decode("utf-8"),
             parse_constant=_reject_json_constant,
+            object_pairs_hook=_reject_duplicate_keys,
         )
     except (ValueError, UnicodeDecodeError) as exc:
         raise OAuthError(
@@ -211,6 +229,7 @@ class JwtValidator:
         audience: str,
         jwks: dict[str, Any],
         clock: Callable[[], float] = time.time,
+        min_rsa_bits: int = MIN_RSA_BITS,
     ) -> None:
         """Inisialisasi validator JWT.
 
@@ -223,6 +242,7 @@ class JwtValidator:
         self.issuer: str = issuer
         self.audience: str = audience
         self._clock: Callable[[], float] = clock
+        self._min_rsa_bits = min_rsa_bits
         self._keys_by_kid: dict[str, dict[str, Any]] = {}
         self._revoked_jtis: set[str] = set()
         self._load_keys(jwks)
@@ -269,8 +289,8 @@ class JwtValidator:
                 ``invalid_issuer``, ``invalid_audience``, ``token_expired``,
                 atau ``token_not_yet_valid``.
         """
-        if not isinstance(token, str):
-            raise OAuthError("malformed_token", "Token harus berupa string.")
+        if not isinstance(token, str) or len(token) > MAX_TOKEN_CHARS:
+            raise OAuthError("malformed_token", "Token harus string <=8192 karakter.")
 
         parts = token.split(".")
         if len(parts) != 3:
@@ -291,6 +311,11 @@ class JwtValidator:
                 "Segmen tanda tangan Base64URL rusak.",
             ) from exc
 
+        if "crit" in header:
+            raise OAuthError("malformed_token", "Header crit tidak didukung.")
+        typ = header.get("typ")
+        if typ is not None and not (isinstance(typ, str) and typ.lower() in ("jwt", "at+jwt")):
+            raise OAuthError("malformed_token", "Header typ tidak dikenal.")
         alg = header.get("alg")
         if alg != "RS256":
             raise OAuthError(
@@ -307,7 +332,7 @@ class JwtValidator:
 
         jwk = self._keys_by_kid[kid]
         signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-        if not verify_rs256(signing_input, signature, jwk):
+        if not verify_rs256(signing_input, signature, jwk, min_bits=self._min_rsa_bits):
             raise OAuthError(
                 "invalid_signature",
                 "Verifikasi tanda tangan RS256 gagal.",
@@ -356,6 +381,11 @@ class JwtValidator:
                     "Token belum memasuki waktu berlaku (nbf).",
                 )
 
+        if "iat" in claims:
+            if not _is_valid_timestamp(claims["iat"]) or float(claims["iat"]) > now + 300:
+                raise OAuthError("token_not_yet_valid", "Klaim iat di masa depan.")
+            if float(claims["exp"]) - float(claims["iat"]) > 86400:
+                raise OAuthError("token_expired", "Masa berlaku token >24 jam ditolak.")
         jti = claims.get("jti")
         if isinstance(jti, str) and jti in self._revoked_jtis:
             raise OAuthError("token_revoked", "Token telah dicabut.")
@@ -412,7 +442,7 @@ def identity_from_claims(
     elif isinstance(raw_scp, str):
         collected_scopes.extend(token for token in raw_scp.split() if token)
 
-    scopes = list(dict.fromkeys(collected_scopes))
+    scopes = [x for x in dict.fromkeys(collected_scopes) if x != "*"]  # wildcard tidak pernah dari JWT
     return {
         "tenant_id": tenant_id,
         "actor_id": actor_id,

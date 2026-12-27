@@ -1,20 +1,27 @@
+# Salin ke .github/workflows/ci.yml untuk mengaktifkan (butuh token scope
+# workflow atau aktivasi manual user). Belum aktif sampai file itu ada di repo.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/deploy-online]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

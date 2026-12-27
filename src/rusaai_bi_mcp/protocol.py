@@ -9,6 +9,7 @@ menggunakan pustaka standar Python 3.11+ saja.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -260,3 +261,25 @@ def validate_http_headers(
                     "actual": header_name,
                 },
             )
+
+def parse_strict_json(text: str):
+    """Parse JSON menolak NaN/Infinity dan kunci duplikat.
+
+    json.loads bawaan menerima konstanta non-JSON (NaN/Infinity) dan
+    kunci duplikat (nilai terakhir menang diam-diam) — keduanya bisa
+    menyelundupkan nilai yang tidak terlihat peninjau/gerbang scope.
+    Raise ValueError/RecursionError; pemanggil memetakan ke parse_error.
+    """
+    def _pairs(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"kunci JSON duplikat: {key}")
+            obj[key] = value
+        return obj
+
+    def _constant(name):
+        raise ValueError(f"konstanta JSON tidak valid: {name}")
+
+    return json.loads(text, object_pairs_hook=_pairs,
+                      parse_constant=_constant)

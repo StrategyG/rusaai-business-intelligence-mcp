@@ -92,6 +92,13 @@ class TokenStore:
                 raise TypeError("identity harus berupa AuthIdentity")
             if not isinstance(identity.tenant_id, str) or not identity.tenant_id.strip():
                 raise ValueError("tenant_id_required")
+            if not isinstance(identity.actor_id, str) or not identity.actor_id.strip():
+                raise ValueError("actor_id_required")
+            if identity.expires_at is not None and (
+                isinstance(identity.expires_at, bool)
+                or not isinstance(identity.expires_at, (int, float))
+            ):
+                raise TypeError("expires_at harus angka epoch atau None")
             if not isinstance(identity.scopes, tuple) or not all(
                 isinstance(scope, str) for scope in identity.scopes
             ):

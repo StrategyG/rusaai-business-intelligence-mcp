@@ -131,7 +131,7 @@ class TestVerifyRS256(unittest.TestCase):
         """Tanda tangan sah dari eksponen privat d harus terverifikasi True."""
         signing_input = b"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1MSJ9"
         signature = _sign_rs256(signing_input, _MODULUS_N, _PRIVATE_D)
-        self.assertTrue(verify_rs256(signing_input, signature, self.jwk))
+        self.assertTrue(verify_rs256(signing_input, signature, self.jwk, min_bits=511))
 
     def test_tampered_payload_or_signature_rejected(self) -> None:
         """Payload diubah, bit tanda tangan diubah, atau kunci privat berbeda ditolak."""
@@ -190,6 +190,7 @@ class TestJwtValidator(unittest.TestCase):
             audience=self.audience,
             jwks=self.jwks,
             clock=lambda: self.now,
+            min_rsa_bits=511,  # fixture 511-bit; produksi default 2048
         )
 
     def _base_claims(self, **overrides: Any) -> dict[str, Any]:
@@ -376,3 +377,31 @@ class TestIdentityFromClaims(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestCryptoHardening20261227(unittest.TestCase):
+    """Regresi audit kripto internal 27 Des 2026."""
+    def setUp(self):
+        self.now = 1_700_000_000.0
+        self.jwks = {"keys": [{"kty": "RSA", "kid": "k1", "n": _int_to_b64url(_MODULUS_N), "e": _int_to_b64url(_PUBLIC_E)}]}
+        self.claims = {"iss": "https://auth.example.test", "aud": "https://mcp.example.test/api",
+                       "sub": "u1", "tenant_id": "t1", "exp": self.now + 3600, "iat": self.now}
+    def _v(self, **kw):
+        return JwtValidator("https://auth.example.test", "https://mcp.example.test/api",
+                            self.jwks, clock=lambda: self.now, **kw)
+    def test_small_modulus_rejected_by_default(self):
+        tok = _make_jwt({"alg": "RS256", "kid": "k1"}, self.claims)
+        with self.assertRaises(OAuthError):
+            self._v().validate(tok)  # default 2048 menolak fixture 511-bit
+    def test_crit_typ_oversize_and_lifetime_rejected(self):
+        v = self._v(min_rsa_bits=511)
+        for hdr, cl in [({"alg":"RS256","kid":"k1","crit":["exp"]}, self.claims),
+                        ({"alg":"RS256","kid":"k1","typ":"refresh"}, self.claims),
+                        ({"alg":"RS256","kid":"k1"}, {**self.claims, "exp": self.now + 90000}),
+                        ({"alg":"RS256","kid":"k1"}, {**self.claims, "iat": self.now + 9999})]:
+            with self.assertRaises(OAuthError):
+                v.validate(_make_jwt(hdr, cl))
+        with self.assertRaises(OAuthError):
+            v.validate("a" * 9000)
+    def test_wildcard_scope_stripped(self):
+        ident = identity_from_claims({**self.claims, "scope": "* bi.read"})
+        self.assertEqual(ident["scopes"], ["bi.read"])

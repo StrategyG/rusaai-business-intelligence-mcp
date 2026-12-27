@@ -9,7 +9,21 @@ Tidak ada eksekusi kampanye; approval_required selalu True.
 from __future__ import annotations
 
 import math
-from datetime import date, timedelta
+
+MAX_OBSERVATION_DAYS = 3660  # cap anti-DoS alokasi deret (~10 tahun)
+
+
+def _strict_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _finite_number(value) -> bool:
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(float(value)))
+
+
+def _non_empty_str(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _autocorr(x: list[float], lag: int) -> float:
@@ -31,14 +45,18 @@ def _chi2_sf(x: float, df: int) -> float:
 
 def audit_promotion_predictability(args: dict) -> dict:
     days = args.get("promo_days")  # daftar offset hari promo, mis. [0,7,14,...]
-    period = int(args.get("observation_period_days", 0))
-    if not isinstance(days, list) or period < 28:
+    period = args.get("observation_period_days")
+    if (not isinstance(days, list) or not _strict_int(period)
+            or not 28 <= period <= MAX_OBSERVATION_DAYS
+            or len(days) > MAX_OBSERVATION_DAYS
+            or any(not _strict_int(d) or not 0 <= d < period for d in days)):
         return {"status": "insufficient_data", "approval_required": True,
-                "limitations": ["butuh promo_days dan observasi >=28 hari"]}
+                "limitations": ["butuh promo_days integer dalam rentang dan "
+                                "observasi 28..3660 hari"]}
+    days = sorted(set(days))  # duplikat tidak menggelembungkan regularitas
     series = [0.0] * period
     for d in days:
-        if isinstance(d, int) and 0 <= d < period:
-            series[d] = 1.0
+        series[d] = 1.0
     n = period
     lags = [l for l in (7, 14, 21) if l < n]
     q = n * (n + 2) * sum(_autocorr(series, l) ** 2 / (n - l) for l in lags)
@@ -70,8 +88,12 @@ def audit_promotion_predictability(args: dict) -> dict:
 def calculate_promotion_habit_risk(args: dict) -> dict:
     total = args.get("total_transactions")
     discounted = args.get("discounted_transactions")
-    if not total or discounted is None:
-        return {"status": "needs_evidence", "diagnostic_only": True, "not_effectiveness_proof": True, "approval_required": True}
+    if (not _strict_int(total) or not _strict_int(discounted)
+            or total <= 0 or not 0 <= discounted <= total):
+        return {"status": "needs_evidence", "diagnostic_only": True,
+                "not_effectiveness_proof": True, "approval_required": True,
+                "limitations": ["butuh integer total>0 dan "
+                                "0<=discounted<=total"]}
     ratio = discounted / total
     risk = round(100 * ratio)
     return {"status": "ok", "module": "A",
@@ -85,13 +107,18 @@ def calculate_promotion_habit_risk(args: dict) -> dict:
 
 def evaluate_same_day_trigger(args: dict) -> dict:
     provider, scale = args.get("provider"), args.get("scale")
-    if not provider or not scale:
+    aqi, pm25, category = args.get("aqi_value"), args.get("pm25"), args.get("category")
+    if (not _non_empty_str(provider) or not _non_empty_str(scale)
+            or (aqi is not None and not (_finite_number(aqi) and aqi >= 0))
+            or (pm25 is not None and not (_finite_number(pm25) and pm25 >= 0))
+            or (category is not None and not isinstance(category, str))):
         return {"status": "needs_evidence", "approval_required": True,
-                "limitations": ["provider dan scale AQI wajib; AQI>100 bukan ambang WHO universal"]}
+                "limitations": ["provider dan scale AQI wajib string; "
+                                "aqi/pm25 finite >=0; AQI>100 bukan ambang WHO universal"]}
     return {"status": "ok", "module": "B", "provider": provider, "scale": scale,
-            "aqi_value": args.get("aqi_value"), "pm25": args.get("pm25"),
-            "category": args.get("category"),
-            "trigger_candidate": args.get("category") in ("unhealthy", "very_unhealthy", "buruk"),
+            "aqi_value": aqi, "pm25": pm25,
+            "category": category,
+            "trigger_candidate": category in ("unhealthy", "very_unhealthy", "buruk"),
             "ethical_validation": "no_fear_claims_no_health_claims",
             "limitations": ["hubungan AQI-penjualan belum dibuktikan lokal; eksperimen wajib"],
             "approval_required": True}
@@ -111,6 +138,9 @@ def map_ocean_to_funnel(args: dict) -> dict:
         return {"status": "rejected", "reason": "personal_profiling_not_allowed",
                 "approval_required": True}
     funnel = args.get("funnel", "consideration")
+    if not _non_empty_str(funnel):
+        return {"status": "rejected", "reason": "funnel_must_be_non_empty_string",
+                "approval_required": True}
     return {"status": "ok", "module": "C", "funnel": funnel,
             "trait_hypotheses": [
                 {"trait": t, "message_strategy": s, "content_format": f,
@@ -124,17 +154,26 @@ def map_ocean_to_funnel(args: dict) -> dict:
 
 def validate_marketing_compliance(args: dict) -> dict:
     """Bagian Muse: gerbang kepatuhan kampanye (PRD G01)."""
-    text = str(args.get("message", "")).lower()
+    message = args.get("message")
     violations = []
+    if not _non_empty_str(message):
+        violations.append("invalid_message")
+        message = ""
+    text = message.lower()
+    evidence = args.get("evidence_refs")
+    has_evidence = (isinstance(evidence, list) and bool(evidence)
+                    and all(_non_empty_str(e) for e in evidence))
+    if evidence is not None and not has_evidence:
+        violations.append("invalid_evidence_refs")
     for term, code in [("terakhir", "false_urgency"), ("hanya hari ini", "false_urgency"),
                        ("stok hampir habis", "unverified_scarcity"),
                        ("menyembuhkan", "health_claim"), ("mengobati stres", "health_claim"),
                        ("dijamin", "guarantee_claim")]:
-        if term in text and not args.get("evidence_refs"):
+        if term in text and not has_evidence:
             violations.append(code)
     if args.get("personal_profiling"):
         violations.append("personal_profiling")
-    if not args.get("consent_basis"):
+    if not _non_empty_str(args.get("consent_basis")):
         violations.append("missing_consent_basis")
     return {"status": "flagged" if violations else "screening_passed_not_legal_approval",
             "violations": sorted(set(violations)),
