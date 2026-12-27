@@ -70,8 +70,13 @@ class AuditWiringTest(unittest.TestCase):
             audit_log=BrokenLog(),
             actor_id="actor-a",
         )
-        with self.assertRaises(OSError):
-            dispatcher.handle(_kpi())
+        # Kontrak 27 Des 2026: tetap fail-closed (hasil tool ditahan),
+        # tetapi sebagai error terstruktur, bukan exception yang
+        # menjatuhkan transport HTTP/stdio tanpa respons.
+        result = dispatcher.handle(_kpi())["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["structuredContent"]["code"], "audit_failed")
+        self.assertNotIn("kpi", str(result["structuredContent"]))
 
 
 if __name__ == "__main__":

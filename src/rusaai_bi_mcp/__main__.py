@@ -10,6 +10,7 @@ import json
 import sys
 
 from .app import build_dispatcher
+from .protocol import parse_strict_json
 
 
 def main() -> int:
@@ -19,8 +20,8 @@ def main() -> int:
         if not line:
             continue
         try:
-            request = json.loads(line)
-        except json.JSONDecodeError:
+            request = parse_strict_json(line)
+        except (ValueError, RecursionError):
             response = {
                 "jsonrpc": "2.0",
                 "id": None,
@@ -28,7 +29,7 @@ def main() -> int:
             }
         else:
             response = dispatcher.handle(request)
-        sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+        sys.stdout.write(json.dumps(response, ensure_ascii=False, allow_nan=False) + "\n")
         sys.stdout.flush()
     return 0
 

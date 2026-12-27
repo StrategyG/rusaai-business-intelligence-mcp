@@ -42,9 +42,14 @@ class Dispatcher:
         return tuple(t.name for t in ALL_TOOLS if t.name in self._handlers)
 
     def handle(self, request: dict) -> dict:
+        if not isinstance(request, dict):
+            return self._error(None, -32600, "request harus object")
         req_id = request.get("id")
         method = request.get("method")
         params = request.get("params") or {}
+        if not isinstance(params, dict):
+            return self._error(req_id, -32602, "params harus object",
+                               {"code": "invalid_params"})
         try:
             if method == "server/discover":
                 result = self._discover()
@@ -111,6 +116,8 @@ class Dispatcher:
     def _get_prompt(self, params: dict) -> dict:
         name = params.get("name")
         args = params.get("arguments") or {}
+        if not isinstance(args, dict):
+            raise ValueError("arguments harus object")
         known = {p["name"] for p in PROMPTS}
         if name not in known:
             raise ValueError(f"prompt tidak dikenal: {name}")
@@ -134,7 +141,8 @@ class Dispatcher:
             raise ValueError("arguments harus object")
         handler = self._handlers.get(name)
         if handler is None:
-            self._audit(name, arguments, "not_implemented")
+            if not self._audit(name, arguments, "not_implemented"):
+                return self._tool_error("audit_failed", "audit gagal; hasil ditahan")
             return self._tool_error(
                 "tool_not_implemented", f"tool {name} belum diimplementasikan"
             )
@@ -146,18 +154,26 @@ class Dispatcher:
         except ValueError as exc:
             self._audit(name, arguments, "error")
             return self._tool_error("invalid_params", str(exc))
+        except Exception:  # handler rusak tidak boleh menjatuhkan transport
+            self._audit(name, arguments, "error")
+            return self._tool_error("internal_error",
+                                    "tool gagal internal; detail tidak dibocorkan")
         if not isinstance(output, dict):
             self._audit(name, arguments, "invalid_output")
             raise ToolError("invalid_tool_output", f"output {name} harus object")
-        self._audit(name, arguments, "ok")
+        try:
+            text = json.dumps(output, ensure_ascii=False, sort_keys=True,
+                              allow_nan=False)
+        except (TypeError, ValueError):
+            self._audit(name, arguments, "invalid_output")
+            return self._tool_error("invalid_tool_output",
+                                    "output tool bukan JSON finite")
+        if not self._audit(name, arguments, "ok"):
+            # Fail-closed: tanpa jejak audit, hasil tidak dikembalikan.
+            return self._tool_error("audit_failed", "audit gagal; hasil ditahan")
         return {
             "resultType": "complete",
-            "content": [
-                {
-                    "type": "text",
-                    "text": json.dumps(output, ensure_ascii=False, sort_keys=True),
-                }
-            ],
+            "content": [{"type": "text", "text": text}],
             "structuredContent": output,
             "isError": False,
         }
@@ -174,9 +190,14 @@ class Dispatcher:
             "isError": True,
         }
 
-    def _audit(self, name: str, arguments: dict, status: str) -> None:
-        if self._audit_hook is not None:
+    def _audit(self, name: str, arguments: dict, status: str) -> bool:
+        if self._audit_hook is None:
+            return True
+        try:
             self._audit_hook(name, arguments, status)
+        except Exception:
+            return False
+        return True
 
     @staticmethod
     def _error(req_id: Any, code: int, message: str, data: dict | None = None) -> dict:
