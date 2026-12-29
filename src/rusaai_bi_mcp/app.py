@@ -121,6 +121,17 @@ def _make_kpi_analyze(authenticated_tenant_id: str | None, data_dir: str | Path 
             arguments.get("dataset_ref"),
             authenticated_tenant_id=authenticated_tenant_id,
         )
+        if not loaded["rows"]:
+            return {"status": "needs_evidence", "reason": "no_tenant_rows"}
+        # Legacy multi-tenant CSV: expose only the caller's evidence.
+        if arguments.get("dataset_ref") != "seller.csv":
+            import hashlib
+            source = loaded["source"]
+            source.pop("total_rows_in_file")
+            source.pop("other_tenant_rows_excluded")
+            canonical = _json.dumps(loaded["rows"], sort_keys=True, separators=(",", ":"))
+            source["sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
+            source["hash_scope"] = "tenant_rows"
         quality = assess_rows(loaded["rows"])
         if quality["quality_status"] == "fail":
             return {
@@ -135,6 +146,8 @@ def _make_kpi_analyze(authenticated_tenant_id: str | None, data_dir: str | Path 
             arguments.get("period"),
             target=arguments.get("target_idr"),
         )
+        if not kpi["row_count"]:
+            return {"status": "needs_evidence", "reason": "no_rows_in_period"}
         return {
             "status": "ok",
             "tenant_id": authenticated_tenant_id,
@@ -233,8 +246,8 @@ def build_dispatcher(
             "evaluate_ab_test": _exp.evaluate_ab_test,
             "calculate_incremental_lift": _exp.calculate_incremental_lift,
             "validate_marketing_compliance": _promo.validate_marketing_compliance,
-            "register_experiment_plan": _gov.register_plan_persistent,
-            "check_evaluation_allowed": _gov.check_evaluation_persistent,
+            "register_experiment_plan": lambda args: _gov.register_plan_persistent(args, authenticated_tenant_id),
+            "check_evaluation_allowed": lambda args: _gov.check_evaluation_persistent(args, authenticated_tenant_id),
             "adjust_multiple_testing": _gov.adjust_multiple_testing,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             **SELLER_HANDLERS,
@@ -270,6 +283,7 @@ def _make_financial(authenticated_tenant_id, data_dir):
             raise ValueError("currency_not_supported_yet")
         result = kpi_handler({
             "metric_id": "revenue_net_monthly",
+            "tenant_id": arguments.get("tenant_id"),
             "period": arguments.get("period"),
             "dataset_ref": arguments.get("dataset_ref"),
         })

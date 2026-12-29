@@ -3,7 +3,7 @@
 Env:
   RUSA_BI_HOST (default 127.0.0.1), RUSA_BI_PORT (default 8765)
   RUSA_BI_TOKENS_FILE: JSON {sha256_token_hex: {tenant_id, actor_id,
-    scopes, expires_at?}} — hanya hash, token mentah tidak pernah di disk.
+    scopes, expires_at}} — hanya hash, token mentah tidak pernah di disk.
   RUSA_BI_DATA_DIR, RUSA_BI_AUDIT_DB
   RUSA_BI_TLS_CERT, RUSA_BI_TLS_KEY (wajib untuk host non-loopback)
   RUSA_BI_ALLOWED_ORIGINS, RUSA_BI_ALLOWED_HOSTS (koma-terpisah)
@@ -11,7 +11,6 @@ Env:
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from pathlib import Path
@@ -22,11 +21,16 @@ from .persistent_store import PersistentAuditLog
 
 
 def load_token_store(path: str) -> TokenStore:
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    from .protocol import parse_strict_json
+    raw = parse_strict_json(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not raw:
         raise ValueError("tokens file harus object hash->identitas non-kosong")
     mapping = {}
     for token_hash, ident in raw.items():
+        if (not isinstance(ident, dict) or not isinstance(ident.get("scopes"), list)
+                or not ident["scopes"] or any(s not in ("bi.read", "research.read") for s in ident["scopes"])
+                or ident.get("expires_at") is None):
+            raise ValueError("explicit read scopes and expiry required")
         mapping[token_hash] = AuthIdentity(
             tenant_id=ident["tenant_id"],
             actor_id=ident["actor_id"],

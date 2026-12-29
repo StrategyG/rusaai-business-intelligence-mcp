@@ -1,0 +1,33 @@
+x-hardening: &hardening
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+  restart: unless-stopped
+services:
+  app:
+    <<: *hardening
+    build: .
+    environment:
+      RUSA_BI_ALLOWED_HOSTS: ${MCP_HOST:?set MCP_HOST}
+      RUSA_BI_ALLOWED_ORIGINS: ${MCP_ORIGINS:-}
+    volumes:
+      - state:/data
+      - ${MCP_SECRETS:?set MCP_SECRETS}/tokens.json:/run/secrets/tokens.json:ro
+    ports:
+      - "${MCP_BIND:-127.0.0.1}:${MCP_PORT:-8443}:8443"
+  proxy:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_healthy
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${MCP_SECRETS}/fullchain.pem:/run/tls/fullchain.pem:ro
+      - ${MCP_SECRETS}/privkey.pem:/run/tls/privkey.pem:ro
+volumes:
+  state:

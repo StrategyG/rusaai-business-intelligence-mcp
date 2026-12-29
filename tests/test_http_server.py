@@ -76,6 +76,15 @@ class HttpServerTest(unittest.TestCase):
         conn.close()
         return resp.status, body
 
+    def test_ambiguous_auth_headers(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.putrequest("POST", "/mcp")
+        for token in (TOKEN_A, TOKEN_B):
+            conn.putheader("Authorization", "Bearer " + token)
+        conn.endheaders()
+        self.assertEqual(conn.getresponse().status, 400)
+
     def _kpi_call(self, tenant_arg="koperasi-01"):
         return {
             "jsonrpc": "2.0",

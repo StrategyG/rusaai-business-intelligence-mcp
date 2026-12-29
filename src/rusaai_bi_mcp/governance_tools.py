@@ -396,36 +396,37 @@ def _gov_db():
     con.execute("CREATE TABLE IF NOT EXISTS looks(plan_id TEXT, ts REAL)")
     return con
 
-def register_plan_persistent(args: dict) -> dict:
-    import json as _json
-    store: dict = {}
-    r = register_experiment_plan(args, store)
-    if r.get("status") not in ("ok", "locked") and "plan_id" not in r:
-        return r
-    pid = r["plan_id"]; now = _time.time()
-    con = _gov_db()
-    cur = con.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",
-                      (pid, _json.dumps(store.get(pid, args)), now))
-    con.commit()
-    row = con.execute("SELECT registered_at FROM plans WHERE plan_id=?", (pid,)).fetchone()
-    con.close()
-    return {"status": "locked", "plan_id": pid, "registered_at": row[0],
-            "already_existed": cur.rowcount == 0}
+def _storage_key(tenant, pid):
+    if not tenant or not isinstance(pid, str) or len(pid) != 64:
+        raise ValueError("tenant and plan id required")
+    return hashlib.sha256(tenant.encode()).hexdigest() + ":" + pid
 
-def check_evaluation_persistent(args: dict) -> dict:
-    import json as _json
-    pid = args.get("plan_id", "")
-    con = _gov_db()
-    row = con.execute("SELECT body, registered_at FROM plans WHERE plan_id=?", (pid,)).fetchone()
-    if not row:
-        con.close(); return {"status": "blocked", "reason": "plan_not_found"}
-    con.execute("INSERT INTO looks VALUES(?,?)", (pid, _time.time())); con.commit()
-    looks = con.execute("SELECT COUNT(*) FROM looks WHERE plan_id=?", (pid,)).fetchone()[0]
-    con.close()
-    plan = _json.loads(row[0])
-    inner = plan.get("plan", plan)
-    store = {pid: plan}
-    r = check_evaluation_allowed({**args, "looks_so_far": looks}, store)
-    r["server_looks"] = looks
-    r["registered_at"] = row[1]
-    return r
+
+def register_plan_persistent(args: dict, tenant=None) -> dict:
+    from contextlib import closing
+
+    store = {}
+    pid = register_experiment_plan(args, store)["plan_id"]
+    key = _storage_key(tenant, pid)
+    with closing(_gov_db()) as con, con:
+        cur = con.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",
+                          (key, json.dumps(store[pid]), _time.time()))
+        row = con.execute("SELECT registered_at FROM plans WHERE plan_id=?", (key,)).fetchone()
+        return {"status": "locked", "plan_id": pid, "registered_at": row[0],
+                "already_existed": cur.rowcount == 0}
+
+
+def check_evaluation_persistent(args: dict, tenant=None) -> dict:
+    from contextlib import closing
+
+    pid = args.get("plan_id")
+    key = _storage_key(tenant, pid)
+    with closing(_gov_db()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT body, registered_at FROM plans WHERE plan_id=?", (key,)).fetchone()
+        if not row:
+            return {"status": "blocked", "reason": "plan_not_found"}
+        looks = 1 + con.execute("SELECT COUNT(*) FROM looks WHERE plan_id=?", (key,)).fetchone()[0]
+        result = check_evaluation_allowed({**args, "looks_so_far": looks}, {pid: json.loads(row[0])})
+        con.execute("INSERT INTO looks VALUES(?,?)", (key, _time.time()))
+        return {**result, "server_looks": looks, "registered_at": row[1]}
