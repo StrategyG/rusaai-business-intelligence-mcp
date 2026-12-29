@@ -1,14 +1,34 @@
 # Status produksi — RusaAi Business Intelligence + Marketing MCP
 
-Diperbarui 27 Des 2026. Status per gerbang berbasis bukti test lokal.
+Evaluasi lokal pada branch pilot-ops, baseline e40b2d6.
 **Vonis: layak pilot terawasi, BELUM production-ready.** Dokumen ini
 tidak boleh dibaca sebagai klaim siap produksi/jual.
 
-## Terbukti (PASS, lokal)
+## Skor gerbang
+
+**10/13 = 76,92%** dengan bobot sama, menggunakan pengelompokan di bawah. Ini hitungan gerbang pilot, bukan probabilitas aman produksi. Bukti lokal baru memperkuat gerbang teknis tanpa menutup tiga gerbang eksternal.
+
+- [x] 1. Suite regresi lokal, compile dan pemindaian pola rahasia.
+- [x] 2. Registrasi 38 tool dan jalur HTTP lokal.
+- [x] 3. Validasi input dan abstain saat bukti kurang.
+- [x] 4. Auth, expiry dan scope teruji lokal.
+- [x] 5. Isolasi tenant untuk snapshot, metadata hasil dan rencana eksperimen.
+- [x] 6. Impor CSV/JSON sampai KPI dan finansial sintetis.
+- [x] 7. Audit SQLite dengan verifikasi rantai hash.
+- [x] 8. Backup/restore SQLite dan snapshot tenant ke direktori kosong.
+- [x] 9. Burst HTTP lokal 120 request, 227,690 req/s, p95 25,982 ms, 0 error, probe 121 ditolak 429.
+- [x] 10. Build Docker lokal UID 10001, healthz 200, Compose config dan nginx -t.
+- [ ] 11. Hosting permanen, TLS tepercaya, monitoring, pemulihan dan review keamanan independen di lingkungan tujuan.
+- [ ] 12. Pilot berbayar, minimal tiga pembayaran lunas dan dua aktif, rekonsiliasi data riil disetujui pemilik keuangan.
+- [ ] 13. Lisensi komersial katalog terdokumentasi per sumber. Saat ini 0/37 VERIFIED_ALLOWED.
+
+[Prosedur dan batas bukti](RUNBOOK.md#operasi-pilot) · [Onboarding seller](PILOT-SELLER.md)
+
+## Rincian bukti
 
 | Gerbang | Bukti |
 |---|---|
-| Test suite | 246/246 PASS lokal Python 3.12.14 (baseline e97ab5b 236/236) (`python -m unittest discover -s tests -v`) |
+| Test suite | 257/257 PASS lokal Python 3.12.14 (baseline e40b2d6 246/246) (`python -m unittest discover -s tests -v`) |
 | CI lokal | `scripts/ci-local.sh` PASS (compileall + test + pindai pola rahasia) |
 | Tool terpasang | 38 tool di source termasuk [10 analitik seller](../README.md#analitik-seller). Belum diverifikasi dengan data produksi atau di-deploy. |
 | Auth | Bearer hash-only + expiry, tenant dari token, scope per tool `bi.read`/`research.read` deny-by-default, OAuth JWT RS256 + rotasi JWKS fail-closed + revocation |
@@ -27,10 +47,10 @@ tidak boleh dibaca sebagai klaim siap produksi/jual.
 - Data bisnis nyata + semantik keuangan disetujui pemilik keuangan.
 - Hak komersial katalog disertasi (0/37 VERIFIED_ALLOWED).
 - Audit kripto OAuth eksternal; penghapusan jalur token statis.
-- CI GitHub hijau harus dibuktikan lewat checks untuk commit PR.
+
 - Sertifikat TLS produksi/ACME; VPS permanen (container gratis tidur idle).
 - Pilot berbayar / validasi pasar (≥3 transfer lunas, ≥2 aktif memakai).
-- Docker build lokal NOT VERIFIED (daemon mati); image terbukti di SnapDeploy.
+- Uji Compose end-to-end dengan sertifikat tepercaya, scan CVE image dan validasi kapasitas berkelanjutan belum dilakukan.
 
 ## Dilarang diklaim
 

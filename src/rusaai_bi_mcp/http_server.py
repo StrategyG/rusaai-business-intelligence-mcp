@@ -92,6 +92,7 @@ def make_server(
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = 10
 
         def log_message(self, format, *args):  # noqa: A002 - jangan log header/token
             pass
@@ -120,6 +121,12 @@ def make_server(
                 self._send(404, {"error": "not_found"})
 
         def do_POST(self):  # noqa: N802
+            if "Transfer-Encoding" in self.headers or any(
+                len(self.headers.get_all(h, [])) > 1
+                for h in ("Authorization", "Content-Length", "Host", "Origin", "Content-Type")
+            ):
+                self._send(400, {"error": "ambiguous_headers"})
+                return
             if self.path != "/mcp":
                 self._send(404, {"error": "not_found"})
                 return

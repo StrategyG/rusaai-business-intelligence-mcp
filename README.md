@@ -14,11 +14,17 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog tool | 42 tool unik — 12 P0 + 18 P1 + 12 P2 |
-| Implementasi | 38 tool (termasuk 10 analitik seller), 246/246 test lokal PASS |
-| Produksi | **Belum production-ready** — layak pilot terawasi; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
+| Implementasi | 38 tool (termasuk 10 analitik seller), 257/257 test lokal PASS |
+| Produksi | **10/13 gerbang (76,92%). Belum production-ready** — layak pilot terawasi; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
 sebagai bukti server berjalan atau siap produksi.
+
+## Pilot seller
+
+Mulai dari [panduan satu halaman](docs/PILOT-SELLER.md) dan [runbook operator](docs/RUNBOOK.md#operasi-pilot). Impor CSV/JSON terpisah dari MCP. Gunakan `seller.csv` untuk KPI dan finansial tenant terautentikasi. Periode tanpa baris menghasilkan `needs_evidence`. Periksa laporan penolakan sebelum memakai snapshot.
+
+Benchmark lokal HTTP dengan audit SQLite menghasilkan 227,690 req/s pada burst 120 permintaan, p95 25,982 ms, 0 error. Batas 120/60 detik per tenant per proses. Image non-root dan konfigurasi Nginx diuji lokal. Belum ada bukti hosting permanen, pilot berbayar atau hak komersial katalog.
 
 ## Posisi dalam ekosistem RusaAi
 

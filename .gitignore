@@ -34,3 +34,8 @@ logs/
 .DS_Store
 .idea/
 .vscode/
+
+*.snapshot
+tokens.json
+*.db-wal
+*.db-shm

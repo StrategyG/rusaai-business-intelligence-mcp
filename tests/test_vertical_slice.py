@@ -42,7 +42,9 @@ class VerticalSliceTest(unittest.TestCase):
         self.assertEqual(output["kpi"]["value_idr"], 4000000)
         self.assertEqual(output["kpi"]["variance_idr"], -1000000)
         self.assertEqual(output["kpi"]["variance_pct"], -0.2)
-        self.assertEqual(output["source"]["other_tenant_rows_excluded"], 1)
+        self.assertNotIn("other_tenant_rows_excluded", output["source"])
+        self.assertNotIn("total_rows_in_file", output["source"])
+        self.assertEqual(output["source"]["hash_scope"], "tenant_rows")
         self.assertEqual(output["data_quality"]["quality_status"], "pass")
         self.assertTrue(output["evidence_refs"][0].startswith("sha256:"))
 

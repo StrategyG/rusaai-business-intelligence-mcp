@@ -10,6 +10,7 @@ Sumber pertama sesuai default PRD §30: CSV terkontrol. Gateway menegakkan:
 
 from __future__ import annotations
 
+from .seller_data import snapshot, read_bytes
 import csv
 import hashlib
 from pathlib import Path
@@ -28,15 +29,22 @@ class CsvDataGateway:
             raise PermissionError("authenticated_tenant_required")
         if not isinstance(dataset_ref, str) or not dataset_ref.strip():
             raise ValueError("dataset_ref_required")
-        path = (self._data_dir / dataset_ref).resolve()
+        if dataset_ref == "seller.csv":
+            path = snapshot(self._data_dir, authenticated_tenant_id)
+            if path.is_symlink():
+                raise PermissionError("dataset_outside_data_dir")
+            if not path.exists():
+                return {"rows": [], "source": {"dataset_ref": dataset_ref}}
+        else:
+            path = (self._data_dir / dataset_ref).resolve()
         if self._data_dir not in path.parents and path != self._data_dir:
             raise PermissionError("dataset_outside_data_dir")
-        if path.suffix.lower() != ".csv" or not path.is_file():
+        if (dataset_ref != "seller.csv" and path.suffix.lower() != ".csv") or not path.is_file():
             raise ValueError("dataset_not_found")
 
         # Satu snapshot byte: hash dan parsing memakai byte yang sama,
         # sehingga lineage tidak bisa menunjuk file yang berbeda.
-        raw = path.read_bytes()
+        raw = read_bytes(path)
         lineage_hash = hashlib.sha256(raw).hexdigest()
         text = raw.decode("utf-8-sig")
         reader = csv.DictReader(text.splitlines())

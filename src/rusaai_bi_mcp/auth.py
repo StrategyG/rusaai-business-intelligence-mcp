@@ -97,6 +97,7 @@ class TokenStore:
             if identity.expires_at is not None and (
                 isinstance(identity.expires_at, bool)
                 or not isinstance(identity.expires_at, (int, float))
+                or not 0 < identity.expires_at < float("inf")
             ):
                 raise TypeError("expires_at harus angka epoch atau None")
             if not isinstance(identity.scopes, tuple) or not all(

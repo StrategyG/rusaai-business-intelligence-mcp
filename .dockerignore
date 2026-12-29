@@ -1,0 +1,6 @@
+**
+!src/
+!src/rusaai_bi_mcp/
+!src/rusaai_bi_mcp/*.py
+!data/
+!data/research_catalog.json
