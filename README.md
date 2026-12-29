@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog tool | 42 tool unik — 12 P0 + 18 P1 + 12 P2 |
-| Implementasi | 38 tool (termasuk 10 analitik seller), 257/257 test lokal PASS |
+| Implementasi | 38 tool (termasuk 10 analitik seller), 262/262 test lokal PASS |
 | Produksi | **10/13 gerbang (76,92%). Belum production-ready** — layak pilot terawasi; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
