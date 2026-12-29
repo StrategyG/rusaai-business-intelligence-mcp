@@ -12,6 +12,7 @@ Env:
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -43,6 +44,8 @@ def _csv_env(name: str) -> frozenset[str] | None:
 
 
 def main() -> None:
+    logging.getLogger("rusaai_bi_mcp.http_server").setLevel(logging.INFO)
+    logging.basicConfig(level=logging.WARNING)
     host = os.environ.get("RUSA_BI_HOST", "127.0.0.1")
     port = int(os.environ.get("RUSA_BI_PORT", "8765"))
     tokens_file = os.environ.get("RUSA_BI_TOKENS_FILE")

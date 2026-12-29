@@ -8,9 +8,11 @@ sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "src"))
 
 import http.client
 import json
+import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from rusaai_bi_mcp.auth import AuthIdentity, TokenStore
 from rusaai_bi_mcp.http_server import make_server
@@ -26,7 +28,7 @@ class HttpServerTest(unittest.TestCase):
     def setUpClass(cls):
         store = TokenStore.from_plain_tokens(
             {
-                TOKEN_A: AuthIdentity("koperasi-01", "actor-a", ("bi.read",)),
+                TOKEN_A: AuthIdentity("koperasi-01", "actor-a", ("bi.read", "research.read")),
                 TOKEN_B: AuthIdentity("koperasi-02", "actor-b", ("bi.read",)),
             }
         )
@@ -46,7 +48,7 @@ class HttpServerTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def _post(self, payload, token=None, origin=None, content_type="application/json", conformant=True):
+    def _post(self, payload, token=None, origin=None, content_type="application/json", conformant=True, *, port=None, raw_body=None):
         if conformant:
             payload = dict(payload)
             params = dict(payload.get("params") or {})
@@ -56,7 +58,7 @@ class HttpServerTest(unittest.TestCase):
                 "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
             }
             payload["params"] = params
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn = http.client.HTTPConnection("127.0.0.1", port or self.port, timeout=5)
         headers = {"Content-Type": content_type}
         if conformant:
             headers["MCP-Protocol-Version"] = "2026-07-28"
@@ -68,7 +70,7 @@ class HttpServerTest(unittest.TestCase):
             headers["Authorization"] = f"Bearer {token}"
         if origin is not None:
             headers["Origin"] = origin
-        conn.request("POST", "/mcp", body=json.dumps(payload), headers=headers)
+        conn.request("POST", "/mcp", body=json.dumps(payload) if raw_body is None else raw_body, headers=headers)
         resp = conn.getresponse()
         body = json.loads(resp.read().decode("utf-8"))
         conn.close()
@@ -89,6 +91,86 @@ class HttpServerTest(unittest.TestCase):
                 },
             },
         }
+
+    def test_http_discover_list_and_calls(self):
+        def rpc(method, **params):
+            status, body = self._post(
+                {"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+                token=TOKEN_A,
+            )
+            self.assertEqual(status, 200)
+            self.assertNotIn("error", body)
+            return body["result"]
+
+        self.assertIn("2026-07-28", rpc("server/discover")["supportedVersions"])
+        tools = rpc("tools/list")["tools"]
+        self.assertEqual(len(tools), 28)
+        status, kpi = self._post(self._kpi_call(), token=TOKEN_A)
+        self.assertEqual(status, 200)
+        self.assertEqual(kpi["result"]["structuredContent"]["kpi"]["value_idr"], 4_000_000)
+        rights = rpc("tools/call", name="inspect_source_rights",
+                     arguments={"dissertation_id": "D010"})["structuredContent"]
+        self.assertEqual(rights["status"], "RESTRICTED")
+        self.assertFalse(rights["ingestion_allowed"])
+        catalog = rpc("tools/call", name="search_dissertations",
+                      arguments={"query": "marketplace", "limit": 3})["structuredContent"]
+        self.assertTrue(catalog["items"])
+        for item in catalog["items"]:
+            self.assertEqual(item["document_status"], "CATALOG_ONLY")
+            self.assertFalse({"full_text", "chunks"} & item.keys())
+        marketing = rpc("tools/call", name="calculate_promotion_habit_risk",
+                        arguments={})["structuredContent"]
+        self.assertEqual(marketing["status"], "needs_evidence")
+        self.assertNotIn("habit_risk_index", marketing)
+
+    def test_catalog_only_pdfs_are_not_indexed_or_returned(self):
+        request = {
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "search_evidence", "arguments": {"query": "sentinel"}},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for doc_id in ("D009", "D010", "UNKNOWN"):
+                (Path(directory) / f"{doc_id}_fixture.pdf").write_bytes(b"synthetic")
+            with patch.dict("os.environ", {"RUSA_BI_RAG_DIR": directory}), patch(
+                "rusaai_bi_mcp.rag.extract_pages", return_value=["sentinel " * 20]
+            ) as extract:
+                status, body = self._post(request, token=TOKEN_A)
+            self.assertEqual(status, 200)
+            self.assertNotIn("sentinel sentinel", json.dumps(body))
+            result = body["result"]["structuredContent"]
+            self.assertEqual((result["status"], result["hits"]), ("needs_evidence", []))
+            extract.assert_not_called()
+
+    def test_overflowing_json_number_rejected_before_dispatch(self):
+        status, body = self._post({}, token=TOKEN_A, conformant=False,
+                                  raw_body='{"id":1e999}')
+        self.assertEqual((status, body), (400, {"error": "parse_error"}))
+
+    def test_rate_limit_is_tenant_specific_over_http(self):
+        server = make_server(
+            "127.0.0.1", 0, token_store=TokenStore.from_plain_tokens({
+                TOKEN_A: AuthIdentity("koperasi-01", "actor-a", ("bi.read",)),
+                TOKEN_B: AuthIdentity("koperasi-02", "actor-b", ("bi.read",)),
+            }), rate_limiter=SlidingWindowRateLimiter(1, 60, clock=lambda: 0),
+        )
+        self.addCleanup(server.server_close)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        request = {"jsonrpc": "2.0", "id": 1, "method": "server/discover"}
+        port = server.server_address[1]
+        self.assertEqual(self._post(request, TOKEN_A, port=port)[0], 200)
+        self.assertEqual(self._post(request, TOKEN_A, port=port)[0], 429)
+        self.assertEqual(self._post(request, TOKEN_B, port=port)[0], 200)
+
+    def test_http_log_contains_only_status(self):
+        request = self._kpi_call()
+        port = self.port
+        with self.assertLogs("rusaai_bi_mcp.http_server", level="INFO") as logs:
+            status, _ = self._post(request, token=TOKEN_A, port=port)
+        self.assertEqual(status, 200)
+        self.assertEqual([record.getMessage() for record in logs.records],
+                         ["mcp_http status=200"])
 
     def test_healthz(self):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -146,7 +228,7 @@ class HttpServerTest(unittest.TestCase):
                 "arguments": {"query": "crm"},
             },
         }
-        status, body = self._post(payload, token=TOKEN_A)
+        status, body = self._post(payload, token=TOKEN_B)
         self.assertEqual(status, 403)
         self.assertEqual(body["required"], "research.read")
 

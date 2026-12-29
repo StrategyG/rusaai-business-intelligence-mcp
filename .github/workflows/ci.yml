@@ -1,10 +1,7 @@
-# Salin ke .github/workflows/ci.yml untuk mengaktifkan (butuh token scope
-# workflow atau aktivasi manual user). Belum aktif sampai file itu ada di repo.
-name: CI
 
 on:
   push:
-    branches: [main, feat/deploy-online]
+    branches: [main]
   pull_request:
 
 permissions:

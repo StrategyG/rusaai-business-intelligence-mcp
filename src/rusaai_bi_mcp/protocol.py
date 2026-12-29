@@ -10,6 +10,7 @@ menggunakan pustaka standar Python 3.11+ saja.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -281,5 +282,11 @@ def parse_strict_json(text: str):
     def _constant(name):
         raise ValueError(f"konstanta JSON tidak valid: {name}")
 
+    def _finite_float(value: str) -> float:
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("angka JSON di luar rentang berhingga")
+        return number
+
     return json.loads(text, object_pairs_hook=_pairs,
-                      parse_constant=_constant)
+                      parse_constant=_constant, parse_float=_finite_float)

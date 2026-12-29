@@ -65,3 +65,17 @@ Bahasa Indonesia default, dan kontrak Verity
 
 Repository ini dilisensikan di bawah **Apache License 2.0** — lihat
 [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE).
+
+## Menjalankan dan menguji secara lokal
+
+Butuh Python 3.11+ dan OpenSSL CLI untuk rangkaian tes TLS. Dari root
+checkout, jalankan `bash scripts/ci-local.sh` untuk compile, seluruh tes
+dan pemindaian pola rahasia. `python3 scripts/rusaai_client_demo.py`
+menjalankan proses MCP stdio dan menampilkan discover, daftar tool dan
+tiga panggilan tanpa kredensial atau API eksternal.
+
+Untuk smoke test HTTP loopback dengan bearer sintetis, jalankan
+`python3 -m unittest discover -s tests -p test_http_server.py -v`.
+Tes menjalankan server HTTP sebenarnya pada port sementara. Untuk
+menjalankan entrypoint sendiri, gunakan `PYTHONPATH=src python3 -m
+rusaai_bi_mcp.serve` dengan konfigurasi di [runbook](docs/RUNBOOK.md).

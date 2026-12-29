@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,6 +26,14 @@ from .auth import AuthIdentity, TokenStore
 from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
 from .rate_limit import SlidingWindowRateLimiter
+
+LOGGER = logging.getLogger(__name__)
+
+
+class MCPHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        LOGGER.error("mcp_http request_failed")
+
 
 MAX_BODY_BYTES = 1_000_000
 
@@ -95,6 +104,7 @@ def make_server(
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
+            LOGGER.info("mcp_http status=%d", status)
             self.wfile.write(body)
 
         def do_GET(self):  # noqa: N802
@@ -197,7 +207,7 @@ def make_server(
         raise ValueError(
             "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
         )
-    server = ThreadingHTTPServer((host, port), Handler)
+    server = MCPHTTPServer((host, port), Handler)
     if tls_certfile and tls_keyfile:
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
