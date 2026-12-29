@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog tool | 42 tool unik — 12 P0 + 18 P1 + 12 P2 |
-| Implementasi | 28 tool terpasang (12 BI P0 + 5 riset/RAG + 11 marketing/eksperimen/governance), 215/215 test lokal PASS (27 Des 2026) |
+| Implementasi | 38 tool (termasuk 10 analitik seller), 246/246 test lokal PASS |
 | Produksi | **Belum production-ready** — layak pilot terawasi; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
@@ -79,3 +79,26 @@ Untuk smoke test HTTP loopback dengan bearer sintetis, jalankan
 Tes menjalankan server HTTP sebenarnya pada port sementara. Untuk
 menjalankan entrypoint sendiri, gunakan `PYTHONPATH=src python3 -m
 rusaai_bi_mcp.serve` dengan konfigurasi di [runbook](docs/RUNBOOK.md).
+
+## Analitik seller
+
+Sepuluh tool read-only menghitung input panggilan saja. Gunakan integer JSON 0–10¹² (uang dalam satuan yang sama), maksimal 1.000 elemen per array. Lihat inputSchema lewat tools/list untuk batas khusus. Field hilang atau sampel kurang menghasilkan `needs_evidence`. Tipe salah, field asing, dan nilai di luar batas menghasilkan `invalid_params`. Jangan kirim identitas pembeli. Rasio dalam 0–1 kecuali skor churn. Urutan hasil mengikuti input kanal atau skenario.
+
+| Tool | Data dan interpretasi |
+|---|---|
+| cohort_retention_analyze | cohorts berisi size dan returning (pembeli unik per bulan mulai bulan 1). Potong ekor yang belum teramati. Penyebut hanya cohort yang sudah mencapai bulan itu. |
+| customer_lifetime_value_estimate | Minimal 2 customers aktif sepanjang observed_months. (revenue − variable_cost) per pelanggan per bulan × lifetime_months asumsi − cac per pelanggan. Tanpa diskonto. |
+| price_elasticity_estimate | observations minimal 4 periode sebanding, 3 price berbeda, units positif. Slope regresi log unit pada log harga dapat terpengaruh promo dan stok. |
+| churn_risk_score | Persentase dari minimal 5 gaps_days yang lebih pendek dari days_since_order. Indikator keterlambatan, bukan probabilitas churn. |
+| inventory_demand_forecast | daily_units berurutan sampai kemarin minimal 14 hari. Rata-rata per hari dalam minggu selama lead_days (1–365), dibulatkan ke atas lalu dikurangi on_hand dan in_transit yang tiba tepat waktu. Tanpa safety stock. |
+| ad_budget_allocate | Minimal 2 channels. Alokasikan budget menurut contribution_before_ads/spend menurun hingga cap tiap kanal. Rasio ≤1 dilewati. Asumsi imbal hasil konstan, seri mengikuti urutan input. |
+| funnel_attribution_analyze | Minimal 2 channels berkunjungan dan 1 konversi total. Sesi last-touch eksklusif visits ≥ carts ≥ orders. Pangsa pesanan deskriptif, checkout_rate null bila carts nol. |
+| sales_anomaly_detect | current dibanding history minimal 7 periode sebanding. Nilai absolut modified z >3,5 ditandai. MAD nol perlu bukti tambahan. |
+| scenario_monte_carlo_simulate | Bootstrap 2.000 kali seed 42 dari minimal 14 daily_units bervariasi, days 1–90. Laba = unit × (price − unit_cost) − fixed_cost seluruh horizon. Hari dianggap independen, risiko musiman bisa bias. |
+| break_even_sensitivity_analyze | Minimal 2 scenarios berbeda. Unit impas = pembulatan ke atas fixed_cost dibagi margin price − unit_cost. Null jika biaya tetap positif tak tertutup. |
+
+Contoh `inventory_demand_forecast` dengan input berikut menghasilkan lead_demand 10 dan order_units 5.
+
+```json
+{"daily_units":[1,2,3,4,5,6,7,8,9,10,11,12,13,14],"lead_days":2,"on_hand":3,"in_transit":2}
+```

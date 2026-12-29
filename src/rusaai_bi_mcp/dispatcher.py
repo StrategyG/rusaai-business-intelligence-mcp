@@ -134,7 +134,7 @@ class Dispatcher:
 
     def _call(self, params: dict) -> dict:
         name = params.get("name")
-        arguments = params.get("arguments") or {}
+        arguments = params.get("arguments", {})
         if not isinstance(name, str) or get_tool(name) is None:
             raise UnknownToolError(str(name))
         if not isinstance(arguments, dict):
@@ -231,7 +231,7 @@ _RESOURCE_TEXT = {
         "UNKNOWN bukan izin. Ingestion full-text ditolak sampai hak "
         "terverifikasi per item. Metadata katalog saja yang aktif."),
     "sme-marketplace://system/capabilities": json.dumps(
-        {"tools": 16, "protocol": "2026-07-28",
+        {"tools": len(ALL_TOOLS), "protocol": "2026-07-28",
          "limitations": ["data contoh/sintetis", "full-text tertutup hak"]}),
 }
 
