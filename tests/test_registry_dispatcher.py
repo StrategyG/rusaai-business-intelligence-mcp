@@ -52,7 +52,13 @@ class DispatcherTest(unittest.TestCase):
     def test_tools_list_deterministic(self):
         resp = self.dispatcher.handle({"id": 2, "method": "tools/list"})
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(tuple(names), EXPECTED_P0 + ("search_dissertations", "get_dissertation", "list_research_domains", "inspect_source_rights", "search_evidence", "audit_promotion_predictability", "calculate_promotion_habit_risk", "evaluate_same_day_trigger", "map_ocean_to_funnel", "design_ab_test", "evaluate_ab_test", "calculate_incremental_lift", "validate_marketing_compliance", "register_experiment_plan", "check_evaluation_allowed", "adjust_multiple_testing"))
+        self.assertEqual(tuple(names), EXPECTED_P0 + ("search_dissertations", "get_dissertation", "list_research_domains", "inspect_source_rights", "search_evidence", "audit_promotion_predictability", "calculate_promotion_habit_risk", "evaluate_same_day_trigger", "map_ocean_to_funnel", "design_ab_test", "evaluate_ab_test", "calculate_incremental_lift", "validate_marketing_compliance", "register_experiment_plan", "check_evaluation_allowed", "adjust_multiple_testing") + (
+            "cohort_retention_analyze", "customer_lifetime_value_estimate",
+            "price_elasticity_estimate", "churn_risk_score",
+            "inventory_demand_forecast", "ad_budget_allocate",
+            "funnel_attribution_analyze", "sales_anomaly_detect",
+            "scenario_monte_carlo_simulate", "break_even_sensitivity_analyze",
+        ))
 
     def test_call_implemented_tool(self):
         resp = self.dispatcher.handle(

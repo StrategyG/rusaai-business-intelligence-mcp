@@ -8,9 +8,9 @@ tidak boleh dibaca sebagai klaim siap produksi/jual.
 
 | Gerbang | Bukti |
 |---|---|
-| Test suite | 236/236 PASS (baseline 231/231) (`python3 -m unittest discover -s tests`) |
+| Test suite | 246/246 PASS lokal Python 3.12.14 (baseline e97ab5b 236/236) (`python -m unittest discover -s tests -v`) |
 | CI lokal | `scripts/ci-local.sh` PASS (compileall + test + pindai pola rahasia) |
-| Tool terpasang | 28 tool (12 BI P0 + 5 riset/RAG + 11 marketing/eksperimen/governance) |
+| Tool terpasang | 38 tool di source termasuk [10 analitik seller](../README.md#analitik-seller). Belum diverifikasi dengan data produksi atau di-deploy. |
 | Auth | Bearer hash-only + expiry, tenant dari token, scope per tool `bi.read`/`research.read` deny-by-default, OAuth JWT RS256 + rotasi JWKS fail-closed + revocation |
 | Transport | TLS langsung min 1.2, HTTP polos non-loopback ditolak, Origin/Host allowlist, batas body 1 MB, rate limit per tenant |
 | Audit | SQLite hash-chain fail-closed, approval anti-replay tahan restart |

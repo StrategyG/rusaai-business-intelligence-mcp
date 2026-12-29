@@ -10,6 +10,7 @@ from __future__ import annotations
 from .calculation import calculate_npv
 from .context_policy_audit import TenantContext, require_scope
 from pathlib import Path
+from .seller_tools import SELLER_HANDLERS
 
 from .data_gateway import CsvDataGateway
 from .data_quality import assess_rows
@@ -236,6 +237,7 @@ def build_dispatcher(
             "check_evaluation_allowed": _gov.check_evaluation_persistent,
             "adjust_multiple_testing": _gov.adjust_multiple_testing,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
+            **SELLER_HANDLERS,
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }

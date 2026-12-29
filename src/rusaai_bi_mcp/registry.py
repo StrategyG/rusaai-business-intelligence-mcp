@@ -8,6 +8,7 @@ implementasi domainnya.
 
 from __future__ import annotations
 
+from .seller_tools import SELLER_SCHEMAS
 from dataclasses import dataclass
 
 
@@ -164,7 +165,10 @@ RESEARCH_TOOLS: tuple[ToolDefinition, ...] = (
     ToolDefinition("adjust_multiple_testing","Koreksi Holm/Bonferroni/BH.",_schema(["p_values","method"],{"p_values":{"type":"array","items":{"type":"number"}},"method":_STR})),
 )
 
-ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS
+ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS + tuple(
+    ToolDefinition(name, description, schema)
+    for name, (description, schema) in SELLER_SCHEMAS.items()
+)
 ALL_NAMES: tuple[str, ...] = tuple(t.name for t in ALL_TOOLS)
 
 
