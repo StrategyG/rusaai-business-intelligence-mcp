@@ -185,23 +185,16 @@ def build_dispatcher(
             raise ValueError("dissertation_not_found")
         return rec
 
-    _rag_cache = {}
-
     def _evidence(args):
-        import os
-        from .rag import LocalRag
-        docs_dir = os.environ.get("RUSA_BI_RAG_DIR", "")
-        if not docs_dir:
-            return {"status": "needs_evidence", "hits": [],
-                    "limitations": ["RUSA_BI_RAG_DIR belum diatur di server"]}
-        if docs_dir not in _rag_cache:
-            _rag_cache[docs_dir] = LocalRag(docs_dir)
         if not isinstance(args.get("query"), str) or not args["query"].strip():
             raise ValueError("query_required")
         limit = args.get("limit", 5)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
             raise ValueError("limit_must_be_integer_1_20")
-        return _rag_cache[docs_dir].search(args["query"], limit)
+        # The catalog exposes metadata only. A mounted PDF and its filename
+        # do not establish provenance or permission to disclose source text.
+        return {"status": "needs_evidence", "hits": [],
+                "limitations": ["Full-text dinonaktifkan sampai sumber dan izin terverifikasi"]}
 
     def _rights(args):
         if not isinstance(args.get("dissertation_id"), str) or not args["dissertation_id"].strip():
