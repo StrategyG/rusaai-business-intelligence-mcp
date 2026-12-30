@@ -8,6 +8,7 @@ tool_not_implemented secara eksplisit.
 from __future__ import annotations
 
 from .calculation import calculate_npv
+from . import paid_ads as _paid_ads
 from . import marketing_insights as _marketing, marketing_connectors as _mconnectors
 from .pilot_mode import pilot_read_only_enabled
 from .context_policy_audit import TenantContext, require_scope
@@ -264,6 +265,11 @@ def build_dispatcher(
             "marketing_audit_utm": _marketing.marketing_audit_utm,
             "marketing_detect_creative_fatigue": _marketing.marketing_detect_creative_fatigue,
             "marketing_calculate_cac_ltv_payback": _marketing.marketing_calculate_cac_ltv_payback, "marketing_list_connectors": _mconnectors.marketing_list_connectors, "marketing_connector_status": _mconnectors.marketing_connector_status,
+            "paid_ads_normalize": _paid_ads.paid_ads_normalize,
+            "paid_ads_calculate_metrics": _paid_ads.paid_ads_calculate_metrics,
+            "paid_ads_budget_pacing": _paid_ads.paid_ads_budget_pacing,
+            "paid_ads_validate_draft": _paid_ads.paid_ads_validate_draft,
+            "paid_ads_detect_spend_anomaly": _paid_ads.paid_ads_detect_spend_anomaly,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }
     )

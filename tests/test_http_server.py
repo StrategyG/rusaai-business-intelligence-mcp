@@ -122,7 +122,7 @@ class HttpServerTest(unittest.TestCase):
 
         self.assertIn("2026-07-28", rpc("server/discover")["supportedVersions"])
         tools = rpc("tools/list")["tools"]
-        self.assertEqual(len(tools), 64)
+        self.assertEqual(len(tools), 69)
         status, kpi = self._post(self._kpi_call(), token=TOKEN_A)
         self.assertEqual(status, 200)
         self.assertEqual(kpi["result"]["structuredContent"]["kpi"]["value_idr"], 4_000_000)

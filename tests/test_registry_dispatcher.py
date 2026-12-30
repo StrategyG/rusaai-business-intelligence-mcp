@@ -67,6 +67,8 @@ class DispatcherTest(unittest.TestCase):
             "sales_performance_report", "sales_margin_report",
             "marketing_normalize_insights", "marketing_audit_utm",
             "marketing_detect_creative_fatigue", "marketing_calculate_cac_ltv_payback", "marketing_list_connectors", "marketing_connector_status",
+            "paid_ads_normalize", "paid_ads_calculate_metrics", "paid_ads_budget_pacing",
+            "paid_ads_validate_draft", "paid_ads_detect_spend_anomaly",
         ))
 
     def test_call_implemented_tool(self):
