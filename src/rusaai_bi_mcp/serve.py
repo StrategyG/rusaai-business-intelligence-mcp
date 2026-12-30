@@ -28,7 +28,7 @@ def load_token_store(path: str) -> TokenStore:
     mapping = {}
     for token_hash, ident in raw.items():
         if (not isinstance(ident, dict) or not isinstance(ident.get("scopes"), list)
-                or not ident["scopes"] or any(s not in ("bi.read", "research.read") for s in ident["scopes"])
+                or not ident["scopes"] or any(s not in ("bi.read", "research.read", "sales.read", "sales.write") for s in ident["scopes"])
                 or ident.get("expires_at") is None):
             raise ValueError("explicit read scopes and expiry required")
         mapping[token_hash] = AuthIdentity(
