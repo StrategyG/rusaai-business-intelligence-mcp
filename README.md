@@ -108,3 +108,22 @@ Contoh `inventory_demand_forecast` dengan input berikut menghasilkan lead_demand
 ```json
 {"daily_units":[1,2,3,4,5,6,7,8,9,10,11,12,13,14],"lead_days":2,"on_hand":3,"in_transit":2}
 ```
+
+### Kill-switch HTTP Growth OS
+
+Set `RUSA_BI_PILOT_READ_ONLY=1` sebelum startup untuk menonaktifkan
+`POST /growth-os/upload` meski kebijakan mengizinkan write. Dataset
+yang sudah ada dapat dibaca sesuai scope dan status kill-switch.
+Server membaca env saat dibuat. Nilai kosong, `0`, `false`, `no`,
+dan `off` mematikan mode ini. Nilai lain mengaktifkannya.
+
+`make_server(kill_switch=manager, kill_switch_audit=callback, ...)`
+mendukung kebijakan dan audit dari host Python. Kunci global adalah
+`*`, tenant berasal dari bearer token, connector adalah `growth-os`,
+dan tool adalah `dataset` atau `upload`. Status disabled di lapisan
+mana pun menolak. Upload memerlukan status enabled eksplisit di
+semua lapisan. Entrypoint CLI mulai tanpa status eksplisit sehingga
+upload ditolak sejak startup. Status manager bersifat in-memory.
+Callback audit menerima keputusan termasuk penolakan mode pilot.
+Default mencatat operasi, keputusan, serta alasan tanpa token atau
+payload. Kegagalan evaluasi atau audit menghasilkan HTTP 503.
