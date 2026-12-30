@@ -50,7 +50,7 @@ class SalesTest(unittest.TestCase):
 
     def test_catalog(self):
         self.assertEqual(len(SALES), 20)
-        self.assertEqual(len(set(self.d.implemented())), 64)
+        self.assertEqual(len(set(self.d.implemented())), 69)
 
     def test_search(self):
         self.assertEqual(

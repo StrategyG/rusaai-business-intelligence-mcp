@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog rancangan | 68 tool dalam rancangan, bukan jumlah fitur aktif. PRD awal mencatat 42. |
-| Implementasi | 62 tool terdaftar, termasuk 4 tool marketing lokal |
+| Implementasi | 69 tool terdaftar, termasuk 5 tool Paid Ads lokal |
 | Produksi | **10/13 gerbang (76,92%). Belum production-ready** — layak pilot terawasi di luar S17; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
@@ -297,3 +297,116 @@ termasuk bulan yang teramati dengan revenue nol. Conversions umum
 tidak diasumsikan sebagai pelanggan baru. Tidak ada ekstrapolasi
 retensi. Bukti tidak cukup menghasilkan `needs_evidence` dengan
 `missing_or_invalid`, tanpa mengeluarkan angka perkiraan.
+
+### Paid Ads lokal
+
+Lima tool berikut memakai input pengguna di memori dan tersedia dalam
+`RUSA_BI_PILOT_READ_ONLY=1`. Gunakan contoh JSON sebagai
+`params.arguments` pada `tools/call`. Modul ini tidak membutuhkan token,
+tidak mengambil data dari platform melalui API atau scraping, serta tidak
+membuat, mengaktifkan, atau membelanjakan anggaran kampanye. Gunakan data
+agregat tanpa PII. Konfigurasi audit MCP yang sudah ada tetap berlaku.
+
+**`paid_ads_normalize`** menerima `platform` dan tepat satu dari `rows`
+(array objek) atau `csv` (teks dengan header). Batasnya 1.000 baris atau
+500.000 karakter CSV. Contoh.
+
+```json
+{"platform":"google","rows":[{"campaign.id":"c1","ad_group.id":"g1","segments.date":"2026-12-01","metrics.impressions":1000,"metrics.clicks":50,"metrics.cost_micros":"20000000","customer.currency_code":"USD"}]}
+```
+
+Setiap baris output memuat `platform`, `campaign_id/name`,
+`ad_set_id/name`, `ad_id/name` (masing-masing ID dan nama adalah dua field),
+`status`, `date`, `impressions`, `clicks`, `spend`, `conversions`,
+`revenue`, dan `currency`. Nama kanonis juga diterima sebagai input.
+Tabel ini mendefinisikan alias untuk fixture atau laporan yang disesuaikan
+pengguna. Nama kolom dan definisi atribusi pada ekspor asli dapat berbeda.
+
+| `platform` | Alias input → field kanonis |
+|---|---|
+| `meta` | `date_start → date`, `adset_id/name → ad_set_id/name`, `effective_status → status`, `purchase_value → revenue`, `account_currency → currency` |
+| `google` | `segments.date → date`, `campaign.id/name → campaign_id/name`, `ad_group.id/name → ad_set_id/name`, `ad_group_ad.ad.id/name → ad_id/name`, `ad_group_ad.status → status`, `metrics.impressions/clicks/conversions → impressions/clicks/conversions`, `metrics.cost_micros → spend`, `metrics.conversions_value → revenue`, `customer.currency_code → currency` |
+| `tiktok` | `stat_time_day → date`, `adgroup_id/name → ad_set_id/name`, `operation_status → status`, `cost → spend`, `conversion → conversions`, `purchase_value → revenue` |
+| `shopee` | `report_date → date`, `product_ad_id/name → ad_id/name`, `expense → spend`, `orders → conversions`, `gmv → revenue` |
+| `tokopedia` | `report_date → date`, `topads_campaign_id/name → campaign_id/name`, `product_ad_id/name → ad_id/name`, `ad_cost → spend`, `orders → conversions`, `sales_value → revenue` |
+| `linkedin` | `report_date → date`, `campaign_group_id/name → campaign_id/name`, `linkedin_campaign_id/name → ad_set_id/name`, `creative_id/name → ad_id/name`, `costInLocalCurrency → spend`, `externalWebsiteConversions → conversions` |
+| `x` | `report_date → date`, `line_item_id/name → ad_set_id/name`, `promoted_tweet_id/name → ad_id/name`, `billed_charge_local_micro → spend` |
+| `pinterest` | `report_date → date`, `ad_group_id/name → ad_set_id/name`, `pin_promotion_id/name → ad_id/name`, `spend_in_micro_dollar → spend`, `total_conversions → conversions`, `conversion_value → revenue` |
+
+Kolom biaya satuan mikro harus integer dan dibagi 1.000.000. Mata
+uang harus dinyatakan oleh pengguna, tanpa konversi kurs. ID dikirim
+sebagai string agar awalan nol dipertahankan. Status menerima
+`active/enabled/enable`, `paused/pause`, `disabled/disable`,
+`archived`, dan `deleted/removed` tanpa membedakan kapitalisasi.
+Field yang hilang, rusak, atau bertentangan bernilai `null` dan
+ditandai di `missing`, `invalid`, atau `conflicts`. Bukti minimum
+adalah ID kampanye, tanggal ISO harian, impressions, clicks, spend,
+dan currency. Metadata lain dapat tetap kosong dengan catatan.
+Input numerik nonnegatif dibatasi sampai 10¹² dan enam digit desimal.
+Impressions dan clicks harus integer. Conversions dapat pecahan
+untuk laporan atribusi. Spend, conversions, dan revenue keluar
+sebagai string desimal.
+
+**`paid_ads_calculate_metrics`** menerima `spend`, `revenue`,
+`conversions`, `impressions`, dan `clicks` yang teramati untuk
+cakupan, periode atribusi, dan satuan uang yang sama. Contoh.
+
+```json
+{"spend":20,"revenue":100,"conversions":"2.5","impressions":1000,"clicks":50}
+```
+
+Result `metrics` mencatat rumus, nilai, status, dan alasan per metrik.
+ROAS = revenue ÷ spend, CPA = spend ÷ conversions, CPC = spend ÷ clicks,
+CPM = 1.000 × spend ÷ impressions, CTR = clicks ÷ impressions (rasio).
+Input yang hilang/rusak atau pembagi nol menghasilkan `null` dan
+`needs_evidence` pada metrik terkait. Metrik lain tetap dihitung.
+Rasio dan hasil pembagian ditampilkan dengan enam digit desimal.
+
+**`paid_ads_budget_pacing`** menerima `rows` harian berisi `date`
+dan `spend`, serta `daily_budget` dan/atau `total_budget` positif.
+Contoh.
+
+```json
+{"daily_budget":40,"rows":[{"date":"2026-12-01","spend":25}]}
+```
+
+Output `days` memuat spend dan spend kumulatif, serta sisa dan utilisasi
+budget harian jika tersedia. Budget total memerlukan `period_start`
+dan `period_end` inklusif serta observasi berurutan dari awal periode.
+Target kumulatif dihitung linier dari budget total × proporsi hari
+berjalan. Rasio pacing membandingkan spend kumulatif dengan target
+itu. Sisa negatif menandai kelebihan spend. Proyeksi default `null`.
+Untuk proyeksi, tetapkan tanggal periode dan
+`"projection":"observed_daily_average"`. Rumusnya spend kumulatif ÷
+hari teramati × hari periode. Budget, tanggal, atau spend yang tidak
+cukup menghasilkan `needs_evidence`. Hari yang hilang tidak dianggap nol.
+
+**`paid_ads_validate_draft`** hanya memvalidasi objek `draft`.
+Contoh.
+
+```json
+{"draft":{"status":"paused","budget_cap":100,"human_approval":true}}
+```
+
+Output `valid` mensyaratkan status persis `paused`, cap positif
+dan `human_approval` boolean `true`. Nilai yang hilang, status
+lain, atau approval berupa string menghasilkan `rejected` dengan
+alasan. Deklarasi tersebut berasal dari input dan tidak membuktikan
+identitas pemberi persetujuan. Output selalu menyatakan draf harus
+tetap paused, tidak ada tindakan eksternal, dan persetujuan manusia
+harus diverifikasi sebelum tindakan apa pun di luar sistem.
+
+**`paid_ads_detect_spend_anomaly`** menerima `rows` harian berurutan
+tanpa tanggal ganda dan `daily_budget` positif opsional. Contoh.
+
+```json
+{"daily_budget":15,"rows":[{"date":"2026-12-01","spend":10},{"date":"2026-12-02","spend":10},{"date":"2026-12-03","spend":10},{"date":"2026-12-04","spend":20}]}
+```
+
+Baseline adalah median sampai tujuh hari sebelumnya, minimal tiga
+hari dan median positif. Spend ≥2× median menandai lonjakan,
+spend ≤0,5× median menandai penurunan, dan spend > budget harian
+menandai penembusan budget. Output berisi spend, budget, median,
+rasio, ambang, dan alasan. Hari tanpa pembanding mendapat
+`needs_evidence`; pemeriksaan budget tetap berjalan jika budget
+diberikan. Sinyal ini deskriptif dan tidak menetapkan penyebab.

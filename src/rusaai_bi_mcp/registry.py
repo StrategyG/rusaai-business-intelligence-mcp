@@ -8,6 +8,7 @@ implementasi domainnya.
 
 from __future__ import annotations
 
+from .paid_ads import FIELDS as PAID_ADS_FIELDS, METRIC_FORMULAS, PLATFORM_ALIASES
 from .seller_tools import SELLER_SCHEMAS
 from .sales import SALES
 from dataclasses import dataclass
@@ -19,14 +20,18 @@ class ToolDefinition:
     description: str
     input_schema: dict
     read_only: bool = True
+    output_schema: dict | None = None
 
     def as_dict(self) -> dict:
-        return {
+        result = {
             "name": self.name,
             "description": self.description,
             "inputSchema": self.input_schema,
             "annotations": {"readOnlyHint": self.read_only},
         }
+        if self.output_schema is not None:
+            result["outputSchema"] = self.output_schema
+        return result
 
 
 def _schema(required: list[str], properties: dict) -> dict:
@@ -237,4 +242,93 @@ MARKETING_TOOLS += (
         _schema(["platform"], {"platform": _STR, "configured_env_vars": {"type": "array", "items": _STR, "maxItems": 200}, "connectors": {"type": "object", "additionalProperties": {"type": "array", "items": _STR, "maxItems": 200}}}),
     ),
 )
-ALL_TOOLS += MARKETING_TOOLS[-2:]; ALL_NAMES = tuple(t.name for t in ALL_TOOLS)
+ALL_TOOLS += MARKETING_TOOLS[-2:]
+
+_AD_DATE = {"type": "string", "format": "date"}
+_AD_SPEND_ROWS = {**_MARKETING_ROWS, "items": _schema(["date", "spend"], {
+    "date": _AD_DATE, "spend": _MARKETING_NUMBER,
+})}
+_ADS_EVIDENCE = {"enum": ["ok", "needs_evidence"]}
+_ADS_TEXT_LIST = {"type": "array", "items": {"type": "string"}}
+_ADS_NULL_TEXT = {"type": ["string", "null"]}
+
+
+def _ads_output(field: str, schema: dict) -> dict:
+    return {
+        "type": "object", "required": ["status"], "properties": {
+            "status": _ADS_EVIDENCE, field: schema, "missing_or_invalid": _ADS_TEXT_LIST,
+        },
+        "anyOf": [{"required": [field]}, {"required": ["missing_or_invalid"]}],
+    }
+
+
+_ADS_NORMALIZED_ROW = _schema(
+    ["platform", *PAID_ADS_FIELDS, "status_evidence", "missing", "invalid", "conflicts"],
+    {
+        "platform": {"enum": list(PLATFORM_ALIASES)},
+        **{name: _ADS_NULL_TEXT for name in PAID_ADS_FIELDS},
+        **dict.fromkeys(("impressions", "clicks"), {"type": ["integer", "null"]}),
+        "status_evidence": _ADS_EVIDENCE,
+        **dict.fromkeys(("missing", "invalid", "conflicts"), _ADS_TEXT_LIST),
+    },
+)
+_ADS_METRIC_RESULT = _schema(["formula", "status", "value", "missing_or_invalid"], {
+    "formula": _STR, "status": _ADS_EVIDENCE, "value": _ADS_NULL_TEXT,
+    "missing_or_invalid": _ADS_TEXT_LIST,
+})
+PAID_ADS_TOOLS = (
+    ToolDefinition(
+        "paid_ads_normalize", "Normalisasi laporan ads lokal menjadi baris kampanye/ad set/ad.",
+        {**_schema(["platform"], {
+            "platform": {"enum": list(PLATFORM_ALIASES)}, "rows": _MARKETING_ROWS,
+            "csv": {"type": "string", "maxLength": 500000},
+        }), "oneOf": [{"required": ["rows"]}, {"required": ["csv"]}]},
+        output_schema=_ads_output("rows", {"type": "array", "items": _ADS_NORMALIZED_ROW}),
+    ),
+    ToolDefinition(
+        "paid_ads_calculate_metrics", "Hitung ROAS, CPA, CPC, CPM, dan CTR dari metrik teramati.",
+        _schema([], dict.fromkeys(
+            ("spend", "revenue", "conversions", "impressions", "clicks"), _MARKETING_NUMBER
+        )),
+        output_schema=_ads_output("metrics", _schema(
+            list(METRIC_FORMULAS), dict.fromkeys(METRIC_FORMULAS, _ADS_METRIC_RESULT)
+        )),
+    ),
+    ToolDefinition(
+        "paid_ads_budget_pacing", "Bandingkan spend harian dan kumulatif dengan budget.",
+        {**_schema(["rows"], {
+            "rows": _AD_SPEND_ROWS, "daily_budget": _MARKETING_NUMBER,
+            "total_budget": _MARKETING_NUMBER, "period_start": _AD_DATE,
+            "period_end": _AD_DATE, "projection": {"enum": ["observed_daily_average"]},
+        }), "anyOf": [{"required": ["daily_budget"]}, {"required": ["total_budget"]}]},
+        output_schema=_ads_output("days", {"type": "array", "items": {
+            "type": "object", "required": ["date", "spend", "cumulative_spend"],
+        }}),
+    ),
+    ToolDefinition(
+        "paid_ads_validate_draft", "Periksa draf paused, cap positif, dan deklarasi approval.",
+        _schema(["draft"], {"draft": {
+            "type": "object", "required": ["status", "budget_cap", "human_approval"],
+            "properties": {"status": _STR, "budget_cap": _MARKETING_NUMBER,
+                           "human_approval": {"type": "boolean"}},
+        }}),
+        output_schema=_schema(
+            ["status", "issues", "human_approval_declared", "required_draft_status",
+             "external_action_performed", "notice"], {
+                "status": {"enum": ["valid", "rejected"]}, "issues": _ADS_TEXT_LIST,
+                "human_approval_declared": {"type": "boolean"},
+                "required_draft_status": {"const": "paused"},
+                "external_action_performed": {"const": False}, "notice": _STR,
+            },
+        ),
+    ),
+    ToolDefinition(
+        "paid_ads_detect_spend_anomaly", "Tandai anomali terhadap median spend dan budget harian.",
+        _schema(["rows"], {"rows": _AD_SPEND_ROWS, "daily_budget": _MARKETING_NUMBER}),
+        output_schema=_ads_output("days", {"type": "array", "items": {
+            "type": "object", "required": ["date", "spend", "status", "anomaly", "reasons"],
+        }}),
+    ),
+)
+ALL_TOOLS += PAID_ADS_TOOLS
+ALL_NAMES = tuple(t.name for t in ALL_TOOLS)
