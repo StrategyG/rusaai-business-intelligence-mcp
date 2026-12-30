@@ -8,7 +8,7 @@ tool_not_implemented secara eksplisit.
 from __future__ import annotations
 
 from .calculation import calculate_npv
-from . import marketing_insights as _marketing
+from . import marketing_insights as _marketing, marketing_connectors as _mconnectors
 from .pilot_mode import pilot_read_only_enabled
 from .context_policy_audit import TenantContext, require_scope
 from pathlib import Path
