@@ -8,7 +8,7 @@ tool_not_implemented secara eksplisit.
 from __future__ import annotations
 
 from .calculation import calculate_npv
-from . import marketing_insights as _marketing
+from . import marketing_insights as _marketing, marketing_connectors as _mconnectors
 from .pilot_mode import pilot_read_only_enabled
 from .context_policy_audit import TenantContext, require_scope
 from pathlib import Path
@@ -263,7 +263,7 @@ def build_dispatcher(
             "marketing_normalize_insights": _marketing.marketing_normalize_insights,
             "marketing_audit_utm": _marketing.marketing_audit_utm,
             "marketing_detect_creative_fatigue": _marketing.marketing_detect_creative_fatigue,
-            "marketing_calculate_cac_ltv_payback": _marketing.marketing_calculate_cac_ltv_payback,
+            "marketing_calculate_cac_ltv_payback": _marketing.marketing_calculate_cac_ltv_payback, "marketing_list_connectors": _mconnectors.marketing_list_connectors, "marketing_connector_status": _mconnectors.marketing_connector_status,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }
     )

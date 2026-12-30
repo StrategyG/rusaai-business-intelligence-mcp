@@ -179,7 +179,7 @@ MARKETING_TOOLS = (
     ToolDefinition(
         "marketing_normalize_insights", "Normalisasi baris atau CSV insights yang disuplai pengguna.",
         {**_schema(["platform"], {
-            "platform": {"enum": ["meta", "youtube", "tiktok", "shopee"]},
+            "platform": {"enum": ["meta", "youtube", "tiktok", "shopee", "meta_ads", "google_ads", "ga4", "search_console", "tiktok_ads", "tiktok_organic", "shopee_ads", "shopee_affiliate", "tokopedia", "linkedin", "x", "pinterest", "whatsapp_business", "email"]},
             "rows": _MARKETING_ROWS, "csv": {"type": "string", "maxLength": 500000},
         }), "oneOf": [{"required": ["rows"]}, {"required": ["csv"]}]},
     ),
@@ -225,3 +225,16 @@ def get_tool(name: str) -> ToolDefinition | None:
         if tool.name == name:
             return tool
     return None
+
+
+MARKETING_TOOLS += (
+    ToolDefinition(
+        "marketing_list_connectors", "Daftar registry konektor marketing read-only dan status configured/not_configured berdasarkan nama env var, tanpa menyimpan token/rahasia.",
+        _schema([], {"configured_env_vars": {"type": "array", "items": _STR, "maxItems": 200}, "connectors": {"type": "object", "additionalProperties": {"type": "array", "items": _STR, "maxItems": 200}}}),
+    ),
+    ToolDefinition(
+        "marketing_connector_status", "Status satu konektor marketing: pemetaan field kanonis dan env var yang belum tersedia.",
+        _schema(["platform"], {"platform": _STR, "configured_env_vars": {"type": "array", "items": _STR, "maxItems": 200}, "connectors": {"type": "object", "additionalProperties": {"type": "array", "items": _STR, "maxItems": 200}}}),
+    ),
+)
+ALL_TOOLS += MARKETING_TOOLS[-2:]; ALL_NAMES = tuple(t.name for t in ALL_TOOLS)
