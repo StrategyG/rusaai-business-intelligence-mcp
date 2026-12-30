@@ -9,6 +9,7 @@ implementasi domainnya.
 from __future__ import annotations
 
 from .seller_tools import SELLER_SCHEMAS
+from .sales import SALES
 from dataclasses import dataclass
 
 
@@ -169,6 +170,8 @@ ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS + tuple(
     ToolDefinition(name, description, schema)
     for name, (description, schema) in SELLER_SCHEMAS.items()
 )
+ALL_TOOLS += tuple(ToolDefinition(name, desc, schema, not write)
+                   for name, (desc, schema, write, _) in SALES.items())
 ALL_NAMES: tuple[str, ...] = tuple(t.name for t in ALL_TOOLS)
 
 

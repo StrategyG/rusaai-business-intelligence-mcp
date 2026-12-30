@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .app import build_dispatcher
+from .sales import SALES
 from .auth import AuthIdentity, TokenStore
 from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
@@ -191,6 +192,8 @@ def make_server(
                 required = (
                     "research.read" if tool_name in RESEARCH_TOOLS else "bi.read"
                 )
+                if tool_name in SALES:
+                    required = "sales.write" if SALES[tool_name][2] else "sales.read"
                 if required not in identity.scopes and "*" not in identity.scopes:
                     self._send(403, {"error": "insufficient_scope", "required": required})
                     return

@@ -30,6 +30,10 @@ COUNT = integer()
 POS = integer(1)
 
 
+def contribution_margin(price, unit_cost):
+    return price - unit_cost
+
+
 def validate(value, schema, path="arguments"):
     """Validate supplied fields even when other required evidence is absent."""
     missing = []
@@ -43,6 +47,11 @@ def validate(value, schema, path="arguments"):
                 missing.append(f"{path}.{key}")
             else:
                 missing.extend(validate(value[key], child, f"{path}.{key}"))
+    elif kind == "string":
+        import re
+        if (type(value) != str or ("enum" in schema and value not in schema["enum"])
+                or ("pattern" in schema and not re.fullmatch(schema["pattern"], value))):
+            raise ValueError(f"{path}: invalid string")
     elif kind == "array":
         if type(value) != list or len(value) > schema["maxItems"]:
             raise ValueError(f"{path}: expected bounded array")
@@ -238,7 +247,7 @@ def break_even_sensitivity_analyze(fixed_cost, scenarios):
     """Compare distinct price/cost pairs. Null means fixed costs cannot be recovered."""
     if len({tuple(sorted(r.items())) for r in scenarios}) < 2:
         return need("two distinct scenarios")
-    margins = [r["price"] - r["unit_cost"] for r in scenarios]
+    margins = [contribution_margin(r["price"], r["unit_cost"]) for r in scenarios]
     return dict(
         scenarios=[
             dict(

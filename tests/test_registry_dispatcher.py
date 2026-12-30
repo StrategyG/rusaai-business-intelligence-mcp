@@ -58,6 +58,13 @@ class DispatcherTest(unittest.TestCase):
             "inventory_demand_forecast", "ad_budget_allocate",
             "funnel_attribution_analyze", "sales_anomaly_detect",
             "scenario_monte_carlo_simulate", "break_even_sensitivity_analyze",
+            "sales_customer_search", "sales_customer_360", "sales_lead_create",
+            "sales_lead_qualify", "sales_lead_assign", "sales_opportunity_create",
+            "sales_opportunity_update", "sales_pipeline_report", "sales_activity_log",
+            "sales_followup_queue", "sales_followup_draft", "sales_next_best_action",
+            "sales_quote_draft", "sales_quote_validate", "sales_quote_request_approval",
+            "sales_order_import", "sales_order_reconcile", "sales_forecast",
+            "sales_performance_report", "sales_margin_report",
         ))
 
     def test_call_implemented_tool(self):

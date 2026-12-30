@@ -92,7 +92,7 @@ class Dispatcher:
             "supportedVersions": list(SUPPORTED_VERSIONS),
             "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}},
             "instructions": (
-                "Business Intelligence MCP: 28 dari 28 tool terpasang "
+                f"Business Intelligence MCP: {len(self.implemented())} tool terpasang. "
 "tool tanpa evidence menjawab needs_evidence, tidak mengarang. "
                 "Data contoh belum data organisasi nyata."
             ),
