@@ -169,3 +169,24 @@ koneksi PostgreSQL di bawah lock, menyetel tenant dari token dengan
 Koneksi bermasalah dibuang dan koneksi aktif ditutup saat server
 ditutup. Job `postgres-rls` menguji SQL dan HTTP dengan login terbatas
 pada PostgreSQL 16 sementara.
+
+### Pilot lokal read-only
+
+Jalankan HTTP dengan `RUSA_BI_PILOT_READ_ONLY=1 PYTHONPATH=src python3 -m rusaai_bi_mcp.serve`
+dan file token lokal seperti di runbook. Untuk MCP stdio, gunakan
+`RUSA_BI_PILOT_READ_ONLY=1 PYTHONPATH=src python3 -m rusaai_bi_mcp`.
+HTTP menolak upload dengan `403 pilot_read_only`. Dispatcher menolak
+tool bertanda non-read-only dengan `isError=true` dan kode
+`pilot_read_only`, termasuk Sales write, registrasi plan, dan cek
+evaluasi yang mencatat *look*. Parameter dan header tidak mengubah
+mode yang ditetapkan saat startup.
+
+Server menonaktifkan penambahan entri audit SQLite untuk MCP
+dalam mode ini. Pembacaan Sales membuka database SQLite yang sudah
+diprovisikan dengan `mode=ro`, tanpa migrasi maupun append audit Sales.
+Log operasional HTTP tetap tersedia. Reproduksi fixture lokal dengan
+`PYTHONPATH=src python3 -m unittest discover -s tests -p test_pilot_read_only.py -v`.
+Tes memakai server HTTP loopback `make_server`, dispatcher dan
+entrypoint MCP stdio. Verifikasi lokal memakai Debian 13 dan Python
+3.12.14, dengan PostgreSQL 16 untuk varian database. Hasil ini berlaku
+untuk pilot lokal dengan fixture dan tidak menilai lingkungan target.

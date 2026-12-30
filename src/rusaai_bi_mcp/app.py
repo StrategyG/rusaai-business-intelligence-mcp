@@ -8,6 +8,7 @@ tool_not_implemented secara eksplisit.
 from __future__ import annotations
 
 from .calculation import calculate_npv
+from .pilot_mode import pilot_read_only_enabled
 from .context_policy_audit import TenantContext, require_scope
 from pathlib import Path
 from .seller_tools import SELLER_HANDLERS
@@ -166,7 +167,10 @@ def build_dispatcher(
     data_dir: str | Path | None = None,
     audit_log=None,
     actor_id: str = "unknown",
+    *, pilot_read_only: bool | None = None,
 ) -> Dispatcher:
+    if pilot_read_only is None:
+        pilot_read_only = pilot_read_only_enabled()
     audit_hook = None
     if audit_log is not None:
 
@@ -224,6 +228,7 @@ def build_dispatcher(
 
     return Dispatcher(
         audit_hook=audit_hook,
+        pilot_read_only=pilot_read_only,
         handlers={
             "business_diagnose": _analysis.business_diagnose,
             "business_model_analyze": _analysis.business_model_analyze,
@@ -252,7 +257,7 @@ def build_dispatcher(
             "adjust_multiple_testing": _gov.adjust_multiple_testing,
             "business_context_get": _make_business_context_get(authenticated_tenant_id),
             **SELLER_HANDLERS,
-            **sales_handlers(authenticated_tenant_id, actor_id),
+            **sales_handlers(authenticated_tenant_id, actor_id, read_only=pilot_read_only),
             "investment_npv_calculate": _investment_npv_calculate,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }

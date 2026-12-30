@@ -25,6 +25,7 @@ from typing import Callable
 
 from .app import build_dispatcher
 from .sales import SALES
+from .pilot_mode import pilot_read_only_enabled
 from .auth import AuthIdentity, TokenStore
 from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
@@ -113,9 +114,7 @@ def make_server(
     limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
 
     manager = kill_switch if kill_switch is not None else KillSwitchManager()
-    pilot_read_only = os.environ.get("RUSA_BI_PILOT_READ_ONLY", "").strip().lower() not in {
-        "", "0", "false", "no", "off",
-    }
+    pilot_read_only = pilot_read_only_enabled()
 
     dsn = os.environ.get("RUSA_BI_PG_DSN", "").strip()
     pg_store = PostgresGrowthStore(dsn) if dsn else None
@@ -228,6 +227,8 @@ def make_server(
                 if "bi.write" not in identity.scopes:
                     self._send(403, {"error": "insufficient_scope", "required": "bi.write"})
                     return
+                if pilot_read_only and not self._allow_growth_os(identity, Operation.WRITE, "upload"):
+                    return
                 if not limiter.allow(identity.tenant_id):
                     self._send(429, {"error": "rate_limited"})
                     return
@@ -329,6 +330,7 @@ def make_server(
                 data_dir=data_dir,
                 audit_log=audit_log,
                 actor_id=identity.actor_id,
+                pilot_read_only=pilot_read_only,
             )
             self._send(200, dispatcher.handle(request))
 

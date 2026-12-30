@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .auth import AuthIdentity, TokenStore
 from .http_server import make_server
+from .pilot_mode import pilot_read_only_enabled
 from .persistent_store import PersistentAuditLog
 
 
@@ -56,7 +57,8 @@ def main() -> None:
     if not tokens_file:
         raise SystemExit("RUSA_BI_TOKENS_FILE wajib diisi")
     audit_db = os.environ.get("RUSA_BI_AUDIT_DB")
-    audit_log = PersistentAuditLog(audit_db) if audit_db else None
+    audit_log = (PersistentAuditLog(audit_db)
+                 if audit_db and not pilot_read_only_enabled() else None)
     server = make_server(
         host,
         port,
