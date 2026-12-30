@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog rancangan | 68 tool dalam rancangan, bukan jumlah fitur aktif. PRD awal mencatat 42. |
-| Implementasi | 58 tool terdaftar (38 sebelumnya + 20 [S17 Sales & CRM](docs/S17.md) baru, belum pilot) |
+| Implementasi | 62 tool terdaftar, termasuk 4 tool marketing lokal |
 | Produksi | **10/13 gerbang (76,92%). Belum production-ready** — layak pilot terawasi di luar S17; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
@@ -190,3 +190,110 @@ Tes memakai server HTTP loopback `make_server`, dispatcher dan
 entrypoint MCP stdio. Verifikasi lokal memakai Debian 13 dan Python
 3.12.14, dengan PostgreSQL 16 untuk varian database. Hasil ini berlaku
 untuk pilot lokal dengan fixture dan tidak menilai lingkungan target.
+
+### Integrasi marketing lokal melalui MCP
+
+Keempat tool ini read-only dan dapat dipanggil dalam mode pilot read-only.
+Gunakan objek contoh di bawah sebagai `params.arguments` pada `tools/call`.
+Input berasal dari pengguna dan diproses di memori. Tidak ada token platform,
+scraping, koneksi API, penyimpanan input oleh tool, atau inferensi LLM.
+Pemetaan ini adalah kontrak input yang dapat diadaptasi dari laporan pengguna.
+Nama kolom dan definisi metrik pada ekspor platform dapat berbeda.
+Jika audit MCP diaktifkan di luar mode pilot read-only, konfigurasi audit
+server yang sudah ada tetap berlaku. Gunakan data agregat tanpa PII.
+
+**`marketing_normalize_insights`** menerima `platform` dan tepat satu dari
+`rows` (array objek) atau `csv` (teks CSV dengan header). Maksimal 1.000
+baris dan 500.000 karakter CSV. Contoh minimal.
+
+```json
+{"platform":"meta","rows":[{"date_start":"2026-12-01","impressions":1000,"clicks":20}]}
+```
+
+| Platform | Alias input → field output |
+|---|---|
+| Meta | `date_start → date`, `account_currency → currency`, `purchase_value → revenue` |
+| YouTube | `day → date`, `channel_id → account_id`, `video_id → ad_id`, `thumbnail_impressions → impressions`, `thumbnail_clicks → clicks`, `ad_cost → spend`, `estimated_revenue → revenue` |
+| TikTok | `stat_time_day → date`, `advertiser_id → account_id`, `cost → spend`, `conversion → conversions`, `purchase_value → revenue` |
+| Shopee | `report_date → date`, `shop_id → account_id`, `product_ad_id → ad_id`, `expense → spend`, `orders → conversions`, `gmv → revenue` |
+
+Nama field output juga dapat dipakai sebagai input. Setiap baris hasil
+memuat `platform`, `account_id`, `campaign_id`, `ad_id`, `date`,
+`impressions`, `clicks`, `spend`, `conversions`, `revenue`,
+`currency`, `frequency`, dan lima field `utm_*`. Jumlah harus integer
+nonnegatif. Nilai desimal nonnegatif sampai 10¹² dengan maksimal enam
+digit desimal diterima sebagai angka atau string. Biaya, revenue, dan
+frequency keluar sebagai string desimal. Field yang hilang bernilai
+`null` dan dicantumkan di `missing`. Nilai rusak dan alias bertentangan
+masuk `invalid` atau `conflicts`. Baris berstatus `needs_evidence` jika
+tanggal harian ISO, impressions, atau clicks hilang, jika angka biaya
+atau revenue tidak memiliki kode mata uang tiga huruf, atau jika
+terdapat data rusak/konflik. Metadata opsional yang tidak tersedia
+tetap ditandai tanpa memblokir baris. GMV, nilai pembelian, dan
+estimasi revenue mempertahankan definisi sumber masing-masing.
+Views tidak dipakai sebagai pengganti impressions atau clicks, dan
+mata uang tidak dikonversi.
+
+**`marketing_audit_utm`** menerima `rows` dan menghasilkan `utm`,
+`missing`, serta `issues` per baris. Contoh.
+
+```json
+{"rows":[{"link_id":"launch-1","utm_source":"meta","utm_medium":"paid-social","utm_campaign":"paid-social-launch"}]}
+```
+
+`source`, `medium`, dan `campaign` wajib. `term` dan `content`
+opsional, tetapi nilai kosong yang dikirim ditandai. Normalisasi
+menggunakan huruf kecil, trim, dan mengganti rentetan spasi dengan
+tanda hubung. Perubahan casing/spasi tetap dicatat sebagai isu.
+Slug harus terdiri dari token ASCII alfanumerik yang bisa dipisah
+tanda hubung atau garis bawah, dengan panjang maksimal 80 karakter.
+Medium yang diizinkan adalah `paid-social`, `organic-social`,
+`marketplace`, `email`, dan `cpc`. Meta, YouTube, dan TikTok
+menerima dua medium sosial atau `cpc`. Shopee menerima
+`marketplace` atau `cpc`. Campaign wajib berawalan
+`<medium>-` diikuti nama campaign. `link_id` yang sama dengan UTM
+ternormalisasi berbeda ditandai pada semua baris terkait. Nilai
+wajib yang hilang menghasilkan `needs_evidence`. Pelanggaran pada
+data yang cukup menghasilkan `invalid`.
+
+**`marketing_detect_creative_fatigue`** menerima `rows` harian
+dengan `creative_id` atau `ad_id`. Gunakan satu ID unik per creative,
+scope platform/akun/kampanye yang konsisten, dan satu baris per hari.
+Contoh.
+
+```json
+{"rows":[{"ad_id":"a","date":"2026-12-01","impressions":1000,"clicks":100},{"ad_id":"a","date":"2026-12-02","impressions":1000,"clicks":80}]}
+```
+
+Dua observasi terbaru harus berurutan dan masing-masing memiliki
+minimal 1.000 impressions. Sinyal muncul bila CTR (clicks dibagi
+impressions) turun ≥20%, atau frequency, CPM (spend per 1.000
+impressions), atau CPC (spend per click) naik ≥20% relatif terhadap
+hari pertama. CPM/CPC memerlukan mata uang yang sama pada kedua hari.
+Metrik dengan denominator tidak valid atau baseline nol tidak
+dibandingkan. Output per creative memuat tanggal, volume,
+nilai sebelum/sesudah, perubahan relatif, ambang dan indikator
+per metrik, serta alasan metrik yang tidak dapat dibandingkan.
+Hasil `needs_evidence` diberikan jika tidak ada metrik yang bisa
+dibandingkan, atau jika observasi tidak memenuhi syarat. Sinyal
+ini bersifat deskriptif dan tidak membuktikan penyebab.
+
+**`marketing_calculate_cac_ltv_payback`** menerima total spend
+akuisisi, jumlah pelanggan baru terverifikasi, mata uang, dan
+revenue serta margin kontribusi aktual untuk setiap bulan dalam
+horizon kohort yang sama. Contoh.
+
+```json
+{"spend":"120","new_customers":4,"currency":"IDR","horizon_months":2,"months":[{"month":1,"revenue":"100","contribution_margin_rate":"0.5"},{"month":2,"revenue":"160","contribution_margin_rate":"0.5"}]}
+```
+
+CAC = spend ÷ pelanggan baru. LTV kontribusi teramati = jumlah
+(revenue bulanan × margin kontribusi 0..1) ÷ pelanggan baru.
+Payback adalah bulan pertama ketika kontribusi kumulatif menutup
+spend, bulan 0 untuk spend nol, atau `null` bila belum tercapai
+dalam horizon yang diberikan. Hasil contoh adalah CAC `30.000000`,
+LTV `32.500000` dan payback bulan 2. Horizon 1–120 bulan harus lengkap,
+termasuk bulan yang teramati dengan revenue nol. Conversions umum
+tidak diasumsikan sebagai pelanggan baru. Tidak ada ekstrapolasi
+retensi. Bukti tidak cukup menghasilkan `needs_evidence` dengan
+`missing_or_invalid`, tanpa mengeluarkan angka perkiraan.
