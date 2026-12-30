@@ -17,6 +17,7 @@ from typing import Any
 
 from . import __version__
 from .errors import ToolError, UnknownToolError
+from .pilot_mode import pilot_read_only_enabled
 from .registry import ALL_TOOLS, get_tool
 
 Handler = Callable[[dict], dict]
@@ -28,11 +29,14 @@ class Dispatcher:
         self,
         handlers: dict[str, Handler] | None = None,
         audit_hook: Callable[[str, dict, str], None] | None = None,
+        *, pilot_read_only: bool | None = None,
     ) -> None:
         # audit_hook(tool, arguments, status): dipanggil untuk setiap
         # tools/call (sukses maupun gagal). Kegagalan hook = fail-closed:
         # hasil tool tidak dikembalikan tanpa jejak audit.
-        self._audit_hook = audit_hook
+        self._pilot_read_only = (pilot_read_only_enabled() if pilot_read_only is None
+                                 else pilot_read_only)
+        self._audit_hook = None if self._pilot_read_only else audit_hook
         self._handlers: dict[str, Handler] = dict(handlers or {})
         for name in self._handlers:
             if get_tool(name) is None:
@@ -139,6 +143,8 @@ class Dispatcher:
             raise UnknownToolError(str(name))
         if not isinstance(arguments, dict):
             raise ValueError("arguments harus object")
+        if self._pilot_read_only and not get_tool(name).read_only:
+            return self._tool_error("pilot_read_only", "Mode pilot hanya mengizinkan baca")
         handler = self._handlers.get(name)
         if handler is None:
             if not self._audit(name, arguments, "not_implemented"):

@@ -3,6 +3,7 @@
 from contextlib import closing
 from datetime import date, datetime, timezone, timedelta
 from functools import partial
+from pathlib import Path
 import os
 import sqlite3
 from uuid import uuid4
@@ -102,13 +103,22 @@ class Store:
             raise ValueError("record_not_found")
 
 
-def invoke(tenant, actor, name, args):
+def invoke(tenant, actor, name, args, *, read_only=False):
     if not tenant or not tenant.strip():
         raise PermissionError("authenticated_tenant_required")
     path = os.getenv("RUSA_BI_SALES_DB")
     if not path or not os.path.isabs(path):
         raise PermissionError("sales_db_not_configured")
-    _, schema, _, fn = SALES[name]
+    _, schema, writes, fn = SALES[name]
+    if read_only:
+        if writes:
+            raise PermissionError("pilot_read_only")
+        missing = validate(args, schema)
+        if missing:
+            raise ValueError("missing " + missing[0])
+        with closing(sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            return {"status": "ok", **fn(Store(db, tenant), **args)}
     with closing(sqlite3.connect(path)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN IMMEDIATE")
@@ -132,8 +142,8 @@ def invoke(tenant, actor, name, args):
     return result
 
 
-def sales_handlers(tenant, actor):
-    return {name: partial(invoke, tenant, actor, name) for name in SALES}
+def sales_handlers(tenant, actor, *, read_only=False):
+    return {name: partial(invoke, tenant, actor, name, read_only=read_only) for name in SALES}
 
 
 @tool(query=REF)
