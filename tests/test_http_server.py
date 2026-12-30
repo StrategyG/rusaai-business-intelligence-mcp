@@ -101,6 +101,15 @@ class HttpServerTest(unittest.TestCase):
             },
         }
 
+    def test_sales_scopes(self):
+        for name, scope in [("sales_pipeline_report", "sales.read"),
+                            ("sales_lead_create", "sales.write")]:
+            request = self._kpi_call()
+            request["params"] = {"name": name, "arguments": {}}
+            status, body = self._post(request, token=TOKEN_A)
+            self.assertEqual(status, 403)
+            self.assertEqual(body["required"], scope)
+
     def test_http_discover_list_and_calls(self):
         def rpc(method, **params):
             status, body = self._post(
@@ -113,7 +122,7 @@ class HttpServerTest(unittest.TestCase):
 
         self.assertIn("2026-07-28", rpc("server/discover")["supportedVersions"])
         tools = rpc("tools/list")["tools"]
-        self.assertEqual(len(tools), 38)
+        self.assertEqual(len(tools), 58)
         status, kpi = self._post(self._kpi_call(), token=TOKEN_A)
         self.assertEqual(status, 200)
         self.assertEqual(kpi["result"]["structuredContent"]["kpi"]["value_idr"], 4_000_000)
