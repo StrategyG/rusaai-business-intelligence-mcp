@@ -43,6 +43,8 @@ def redact_cell(value: str) -> str:
 
 def sanitize_csv(raw: bytes, tenant_id: str) -> tuple[bytes, dict]:
     """Drop PII columns, redact residual PII, force tenant_id from token."""
+    if not tenant_id or not tenant_id.strip():
+        raise GrowthOSError("empty_tenant")
     if len(raw) > MAX_CSV_BYTES:
         raise GrowthOSError("csv_too_large")
     try:
@@ -67,6 +69,8 @@ def sanitize_csv(raw: bytes, tenant_id: str) -> tuple[bytes, dict]:
         clean = {k: redact_cell(str(row.get(k) or "")) for k in kept}
         clean["tenant_id"] = tenant_id  # token wins, always
         writer.writerow(clean)
+    if rows == 0:
+        raise GrowthOSError("csv_no_rows")
     return out.getvalue().encode("utf-8"), {
         "rows": rows, "dropped_pii_columns": dropped, "tenant_id": tenant_id,
     }
@@ -84,6 +88,10 @@ def store_csv(root: Path, tenant_id: str, filename: str, raw: bytes) -> dict:
     directory = tenant_dir(root, tenant_id)
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / filename
+    if target.is_symlink() or directory.is_symlink():
+        raise GrowthOSError("symlink_rejected")
+    if target.resolve().parent != directory.resolve():
+        raise GrowthOSError("path_escape")
     target.write_bytes(clean)
     return {**meta, "dataset_ref": filename,
             "sha256": hashlib.sha256(clean).hexdigest()}
@@ -93,7 +101,12 @@ def read_dataset(root: Path, tenant_id: str, dataset_ref: str) -> list[dict]:
     """IDOR guard: another tenant's ref resolves inside own dir -> 0 rows."""
     if not _SAFE_NAME.match(dataset_ref or "") or ".." in dataset_ref:
         raise GrowthOSError("bad_filename")
-    target = tenant_dir(root, tenant_id) / dataset_ref
+    if not tenant_id or not tenant_id.strip():
+        raise GrowthOSError("empty_tenant")
+    directory = tenant_dir(root, tenant_id)
+    target = directory / dataset_ref
+    if target.is_symlink() or directory.is_symlink():
+        raise GrowthOSError("symlink_rejected")
     if not target.is_file():
         return []
     rows = list(csv.DictReader(io.StringIO(target.read_text(encoding="utf-8"))))
