@@ -14,7 +14,7 @@ Nama teknis: `rusaai-business-intelligence-mcp`
 | PRD | v1.0.1 — [`docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md`](docs/PRD_RusaAi_Business_Intelligence_MCP_v1.0.1.md) |
 | QC dokumen | **25/25 PASS** (pemeriksaan statis dokumen, PRD §32) |
 | Katalog rancangan | 68 tool dalam rancangan, bukan jumlah fitur aktif. PRD awal mencatat 42. |
-| Implementasi | 69 tool terdaftar, termasuk 5 tool Paid Ads lokal |
+| Implementasi | 76 tool terdaftar, termasuk 5 tool Paid Ads lokal dan 7 tool S01–S16 |
 | Produksi | **10/13 gerbang (76,92%). Belum production-ready** — layak pilot terawasi di luar S17; gerbang tersisa di [`docs/STATUS-PRODUKSI.md`](docs/STATUS-PRODUKSI.md) |
 
 QC 100% PASS hanya berlaku untuk dokumen. Status itu tidak boleh dibaca
@@ -410,3 +410,11 @@ menandai penembusan budget. Output berisi spend, budget, median,
 rasio, ambang, dan alasan. Hari tanpa pembanding mendapat
 `needs_evidence`; pemeriksaan budget tetap berjalan jika budget
 diberikan. Sinyal ini deskriptif dan tidak menetapkan penyebab.
+
+### Pemetaan S01–S16
+
+[Pemetaan 48 rancangan](docs/mapping-48-tools.md) mencatat cakupan pada
+basis 69 tool, fungsi terdekat, dan batas yang masih terbuka. Dokumen
+juga memuat skema dan contoh panggilan untuk tujuh tool read-only baru.
+Tool ini tersedia dalam `RUSA_BI_PILOT_READ_ONLY=1` dan memproses data
+yang disuplai pengguna. Konfigurasi audit MCP yang sudah ada tetap berlaku.

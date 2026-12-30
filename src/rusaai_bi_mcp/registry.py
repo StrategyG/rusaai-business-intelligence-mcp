@@ -8,6 +8,7 @@ implementasi domainnya.
 
 from __future__ import annotations
 
+from .design_tools import ORDER_STATES, PROFIT_FIELDS
 from .paid_ads import FIELDS as PAID_ADS_FIELDS, METRIC_FORMULAS, PLATFORM_ALIASES
 from .seller_tools import SELLER_SCHEMAS
 from .sales import SALES
@@ -331,4 +332,61 @@ PAID_ADS_TOOLS = (
     ),
 )
 ALL_TOOLS += PAID_ADS_TOOLS
+_DESIGN_LABEL = {"type": "string", "minLength": 1, "maxLength": 128}
+_DESIGN_AMOUNT = {"type": "integer", "minimum": 0, "maximum": 10**12}
+
+
+def _design_rows(fields: dict, minimum: int = 1) -> dict:
+    return {**_MARKETING_ROWS, "minItems": minimum, "items": _schema(list(fields), fields)}
+
+
+_CONVERSION_PERIOD = _schema(["label", "visits", "conversions"], {
+    "label": _DESIGN_LABEL, "visits": {**_DESIGN_AMOUNT, "minimum": 1},
+    "conversions": _DESIGN_AMOUNT,
+})
+_ORDER_REPORT = _design_rows({
+    "order_id": _DESIGN_LABEL, "amount_idr": _DESIGN_AMOUNT,
+    "status": {"enum": sorted(ORDER_STATES)},
+})
+
+DESIGN_TOOLS = (
+    ToolDefinition("market_trends", "Bandingkan observasi pasar bulanan berurutan dari input.",
+                   _schema(["metric", "unit", "rows"], {
+                       "metric": _DESIGN_LABEL, "unit": _DESIGN_LABEL, "rows": _design_rows({
+                           "period": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"},
+                           "value": _DESIGN_AMOUNT,
+                       }, 2),
+                   })),
+    ToolDefinition("product_rank", "Urutkan produk dari satu metrik teramati tanpa skor gabungan.",
+                   _schema(["metric", "unit", "direction", "rows"], {
+                       "metric": _DESIGN_LABEL, "unit": _DESIGN_LABEL,
+                       "direction": {"enum": ["ascending", "descending"]},
+                       "rows": _design_rows({
+                           "product_id": _DESIGN_LABEL,
+                           "value": {**_DESIGN_AMOUNT, "minimum": -(10**12)},
+                       }, 2),
+                   })),
+    ToolDefinition("distribution_validate", "Periksa slot rencana manual tanpa pengiriman.",
+                   _schema(["rows"], {"rows": _design_rows({
+                       "item_id": _DESIGN_LABEL, "channel": _DESIGN_LABEL,
+                       "send_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$"},
+                   })})),
+    ToolDefinition("conversion_compare", "Bandingkan dua rasio konversi secara deskriptif.",
+                   _schema(["baseline", "comparison"], {
+                       "baseline": _CONVERSION_PERIOD, "comparison": _CONVERSION_PERIOD,
+                   })),
+    ToolDefinition("reconcile_orders", "Cocokkan dua daftar order berdasarkan ID, status, dan IDR.",
+                   _schema(["reported", "ledger"], {"reported": _ORDER_REPORT, "ledger": _ORDER_REPORT})),
+    ToolDefinition("calculate_profit", "Hitung laba operasi IDR dari komponen teramati.",
+                   _schema(list(PROFIT_FIELDS), dict.fromkeys(PROFIT_FIELDS, _DESIGN_AMOUNT))),
+    ToolDefinition("evidence_graph", "Petakan referensi klaim dan bukti yang disuplai pengguna.",
+                   _schema(["claim_ids", "evidence_ids", "links"], {
+                       **dict.fromkeys(("claim_ids", "evidence_ids"),
+                                       {**_MARKETING_ROWS, "items": _DESIGN_LABEL}),
+                       "links": _design_rows({
+                           "claim_id": _DESIGN_LABEL, "evidence_id": _DESIGN_LABEL,
+                       }),
+                   })),
+)
+ALL_TOOLS += DESIGN_TOOLS
 ALL_NAMES = tuple(t.name for t in ALL_TOOLS)

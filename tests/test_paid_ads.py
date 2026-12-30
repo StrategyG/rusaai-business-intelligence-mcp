@@ -197,7 +197,7 @@ class PaidAdsTest(unittest.TestCase):
             dispatcher = build_dispatcher()
         catalog = {tool["name"]: tool for tool in
                    dispatcher.handle({"method": "tools/list"})["result"]["tools"]}
-        self.assertEqual(len(catalog), 69)
+        self.assertEqual(len(catalog), 76)
         requests, expected = [], []
         for index, (name, arguments) in enumerate(examples.items(), 1):
             with self.subTest(tool=name):
