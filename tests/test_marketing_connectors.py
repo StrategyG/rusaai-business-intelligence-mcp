@@ -90,34 +90,34 @@ def test_tools_registered():
 
 
 def test_normalize_google_ads_and_ga4():
-    gads = mi.marketing_normalize_insights({"platform": "google_ads", "records": [{
+    gads = mi.marketing_normalize_insights({"platform": "google_ads", "rows": [{
         "date": "2026-12-01", "customer_id": "123", "campaign_id": "c1",
         "ad_group_id": "ag1", "impressions": 1000, "clicks": 50,
         "cost_micros": 250000, "conversions": 5, "conversions_value": 500000,
         "currency": "IDR",
     }]})
-    rec = gads["records"][0]
+    rec = gads["rows"][0]
     assert rec["impressions"] == 1000
     assert rec["clicks"] == 50
     assert rec["spend"] == 250000
     assert rec["conversions"] == 5
     assert rec["revenue"] == 500000
-    ga4 = mi.marketing_normalize_insights({"platform": "ga4", "records": [{
+    ga4 = mi.marketing_normalize_insights({"platform": "ga4", "rows": [{
         "date": "2026-12-01", "screenPageViews": 800, "engagementEvents": 120,
         "conversions": 9, "totalRevenue": 750000, "currency": "IDR",
     }]})
-    grec = ga4["records"][0]
+    grec = ga4["rows"][0]
     assert grec["impressions"] == 800
     assert grec["clicks"] == 120
     assert grec["revenue"] == 750000
 
 
 def test_normalize_meta_ads_alias():
-    result = mi.marketing_normalize_insights({"platform": "meta_ads", "records": [{
+    result = mi.marketing_normalize_insights({"platform": "meta_ads", "rows": [{
         "date_start": "2026-12-01", "account_id": "act_1", "campaign_id": "c1",
         "ad_id": "a1", "impressions": 2000, "clicks": 80, "spend": 100000,
         "purchase_roas": 300000, "currency": "IDR",
     }]})
-    rec = result["records"][0]
+    rec = result["rows"][0]
     assert rec["impressions"] == 2000
     assert rec["spend"] == 100000
