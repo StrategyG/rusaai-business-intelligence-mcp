@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .errors import MCPError
+from .errors import ToolError
 
 CANONICAL_FIELDS = (
     "impressions", "clicks", "spend", "revenue", "conversions",
@@ -62,7 +62,7 @@ def _reject_secret_keys(value: object, path: str = "arguments") -> None:
         for key, sub in value.items():
             low = str(key).lower()
             if any(hint in low for hint in _SECRET_HINTS) and not str(key).endswith("_ENV") and "ENV" not in str(key).upper().split("_")[-2:]:
-                raise MCPError("invalid_arguments", f"{path}.{key} tidak boleh berisi token/rahasia; cukup nama env var.")
+                raise ToolError("invalid_arguments", f"{path}.{key} tidak boleh berisi token/rahasia; cukup nama env var.")
             _reject_secret_keys(sub, f"{path}.{key}")
     elif isinstance(value, (list, tuple)):
         for i, sub in enumerate(value):
@@ -73,25 +73,25 @@ def _validate_env_names(names: object, label: str) -> set[str]:
     if names is None:
         return set()
     if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) for n in names):
-        raise MCPError("invalid_arguments", f"{label} harus berupa daftar nama env var (string).")
+        raise ToolError("invalid_arguments", f"{label} harus berupa daftar nama env var (string).")
     for name in names:
         if not _ENV_NAME.match(name):
-            raise MCPError("invalid_arguments", f"Nama env var tidak valid: {name!r}. Gunakan hanya nama (mis. META_ADS_ACCESS_TOKEN), bukan nilainya.")
+            raise ToolError("invalid_arguments", f"Nama env var tidak valid: {name!r}. Gunakan hanya nama (mis. META_ADS_ACCESS_TOKEN), bukan nilainya.")
     return set(names)
 
 
 def _configured_sets(arguments: dict) -> tuple[set[str], dict[str, set[str]]]:
     if not isinstance(arguments, dict):
-        raise MCPError("invalid_arguments", "arguments harus berupa objek.")
+        raise ToolError("invalid_arguments", "arguments harus berupa objek.")
     _reject_secret_keys(arguments)
     global_names = _validate_env_names(arguments.get("configured_env_vars"), "configured_env_vars")
     per_platform: dict[str, set[str]] = {}
     raw = arguments.get("connectors") or arguments.get("configured") or {}
     if not isinstance(raw, dict):
-        raise MCPError("invalid_arguments", "connectors harus berupa objek platform -> daftar nama env var.")
+        raise ToolError("invalid_arguments", "connectors harus berupa objek platform -> daftar nama env var.")
     for platform, names in raw.items():
         if platform not in REGISTRY_BY_PLATFORM:
-            raise MCPError("invalid_arguments", f"Platform tidak dikenal: {platform}. Pilihan: {', '.join(sorted(REGISTRY_BY_PLATFORM))}.")
+            raise ToolError("invalid_arguments", f"Platform tidak dikenal: {platform}. Pilihan: {', '.join(sorted(REGISTRY_BY_PLATFORM))}.")
         per_platform[platform] = _validate_env_names(names, f"connectors.{platform}")
     return global_names, per_platform
 
@@ -134,11 +134,11 @@ def marketing_list_connectors(arguments: dict) -> dict:
 
 def marketing_connector_status(arguments: dict) -> dict:
     if not isinstance(arguments, dict) or not arguments.get("platform"):
-        raise MCPError("invalid_arguments", "platform wajib diisi.")
+        raise ToolError("invalid_arguments", "platform wajib diisi.")
     platform = str(arguments["platform"])
     spec = REGISTRY_BY_PLATFORM.get(platform)
     if spec is None:
-        raise MCPError("invalid_arguments", f"Platform tidak dikenal: {platform}. Pilihan: {', '.join(sorted(REGISTRY_BY_PLATFORM))}.")
+        raise ToolError("invalid_arguments", f"Platform tidak dikenal: {platform}. Pilihan: {', '.join(sorted(REGISTRY_BY_PLATFORM))}.")
     global_names, per_platform = _configured_sets(arguments)
     present = per_platform.get(platform, global_names)
     result = connector_status(spec, present)
