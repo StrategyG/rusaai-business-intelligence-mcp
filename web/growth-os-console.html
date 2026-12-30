@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Growth OS Console — MCP BI/Sales/Marketing (DEMO)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-card: #1e293b;
+    --bg-sidebar: #0b1120;
+    --border: #334155;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --ok: #22c55e;
+    --ok-bg: rgba(34,197,94,0.14);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245,158,11,0.16);
+    --err: #ef4444;
+    --err-bg: rgba(239,68,68,0.16);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    display: flex;
+    min-height: 100vh;
+  }
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled, input:disabled, select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .sidebar {
+    width: 250px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .brand {
+    padding: 6px 10px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand span {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    border: 1px solid var(--warn);
+  }
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .nav-btn:hover { background: #1e293b; color: var(--text); }
+  .nav-btn.active {
+    background: rgba(56,189,248,0.14);
+    border-color: rgba(56,189,248,0.4);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .nav-badge {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #334155;
+    color: var(--text);
+  }
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .topbar {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
+  .menu-toggle {
+    display: none;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+  .demo-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    border: 1px solid rgba(245,158,11,0.5);
+  }
+  .banner {
+    margin: 14px 20px 0;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .banner-warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn);
+    color: #fde68a;
+  }
+  .banner-err {
+    background: var(--err-bg);
+    border: 1px solid var(--err);
+    color: #fecaca;
+  }
+  .hidden { display: none !important; }
+  .content {
+    padding: 20px;
+    max-width: 1200px;
+    width: 100%;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel h2 { font-size: 20px; margin-bottom: 4px; }
+  .subtitle { color: var(--text-muted); font-size: 13px; margin-bottom: 18px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .card-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .card-note { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .section-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .section-box h3 { font-size: 15px; margin-bottom: 10px; }
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .input, .select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .input { flex: 1; min-width: 200px; }
+  .btn {
+    background: var(--accent);
+    color: #0b1120;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-danger {
+    background: var(--err);
+    color: #fff;
+  }
+  .btn-ok {
+    background: var(--ok);
+    color: #052e16;
+  }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--text-muted); font-weight: 600; background: rgba(15,23,42,0.5); }
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .tag-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(34,197,94,0.4); }
+  .tag-err { background: var(--err-bg); color: var(--err); border: 1px solid rgba(239,68,68,0.4); }
+  .tag-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245,158,11,0.4); }
+  .tag-info { background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.4); }
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .tool-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tool-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .tool-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--accent); word-break: break-all; }
+  .tool-desc { font-size: 12px; color: var(--text-muted); }
+  .progress-wrap {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    height: 18px;
+    overflow: hidden;
+    margin: 10px 0 14px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--ok), #16a34a);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #052e16;
+  }
+  .kill-box {
+    text-align: center;
+    padding: 28px 18px;
+    border: 2px dashed var(--err);
+    border-radius: var(--radius);
+    background: rgba(239,68,68,0.06);
+  }
+  .kill-btn {
+    padding: 16px 32px;
+    font-size: 16px;
+    font-weight: 800;
+    border-radius: 12px;
+    border: none;
+    margin-top: 14px;
+    letter-spacing: 0.4px;
+  }
+  .list { padding-left: 18px; font-size: 14px; color: var(--text); }
+  .list li { margin-bottom: 6px; }
+  @media (max-width: 820px) {
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 40;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .menu-toggle { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar" aria-label="Navigasi Modul Growth OS Console">
+  <div class="brand">
+    <h1>Growth OS Console</h1>
+    <span>DEMO • BELUM PROD</span>
+  </div>
+  <nav id="nav">
+    <button class="nav-btn active" data-panel="ringkasan">Ringkasan</button>
+    <button class="nav-btn" data-panel="katalog">Katalog Tool <span class="nav-badge">58</span></button>
+    <button class="nav-btn" data-panel="bi">BI Analitik <span class="nav-badge">DEMO</span></button>
+    <button class="nav-btn" data-panel="sales">Sales <span class="nav-badge">DEMO</span></button>
+    <button class="nav-btn" data-panel="marketing">Marketing <span class="nav-badge">DEMO</span></button>
+    <button class="nav-btn" data-panel="csv">Upload CSV &amp; PII Guard</button>
+    <button class="nav-btn" data-panel="killswitch">Kill-Switch</button>
+    <button class="nav-btn" data-panel="gerbang">Gerbang Kualitas <span class="nav-badge">10/13</span></button>
+    <button class="nav-btn" data-panel="audit">Audit (Lokal) <span class="nav-badge" id="auditBadge">1</span></button>
+    <button class="nav-btn" data-panel="tentang">Tentang / Status</button>
+  </nav>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-toggle" id="menuToggle" aria-label="Buka menu navigasi">☰ Menu</button>
+      <strong id="pageTitle">Ringkasan</strong>
+    </div>
+    <div>
+      <span class="demo-pill">DATA SIMULASI / DEMO</span>
+    </div>
+  </header>
+
+  <div class="banner banner-warn" role="status">
+    <span>PERINGATAN STATUS: Sistem BELUM production-ready (Gerbang Kualitas 10/13 lulus, 3 gerbang belum lulus). Seluruh data pada konsol ini adalah DEMO.</span>
+  </div>
+
+  <div class="banner banner-err hidden" id="killBanner" role="alert">
+    <span>KILL-SWITCH AKTIF: Seluruh aksi DEMO di antarmuka telah dihentikan sementara.</span>
+    <button class="btn btn-secondary" onclick="navigateTo('killswitch')">Kelola</button>
+  </div>
+
+  <main class="content">
+
+    <!-- 1. RINGKASAN -->
+    <section class="panel active" id="panel-ringkasan">
+      <h2>Ringkasan Eksekutif MCP</h2>
+      <p class="subtitle">Status jujur untuk MCP BI/Sales/Marketing. Tidak ada data nyata yang terhubung.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="card-label">Total Tool MCP</div>
+          <div class="card-val">58</div>
+          <div class="card-note">BI (20), Sales (20), Marketing (18) • DEMO</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Suite Pengujian</div>
+          <div class="card-val">300</div>
+          <div class="card-note">Total test terdaftar • DEMO</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Gerbang Kualitas</div>
+          <div class="card-val" style="color:var(--warn)">10 / 13</div>
+          <div class="card-note">10 lulus, 3 belum lulus</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Status Kesiapan</div>
+          <div class="card-val" style="font-size:18px;color:var(--warn)">BELUM production-ready</div>
+          <div class="card-note">Menunggu penyelesaian 3 gerbang</div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <h3>3 Gerbang Kualitas yang Belum Lulus</h3>
+        <p class="subtitle" style="margin-bottom:10px">Label generik/DEMO sebagai pengingat agar tidak diklaim siap produksi:</p>
+        <ul class="list">
+          <li><span class="tag tag-err">BELUM</span> <strong>Keamanan produksi</strong> — Pengerasan kontrol akses, secret rotation, dan audit batas otorisasi (DEMO).</li>
+          <li><span class="tag tag-err">BELUM</span> <strong>Observabilitas</strong> — Tracing terdistribusi, peringatan metrik latensi, dan log terpusat (DEMO).</li>
+          <li><span class="tag tag-err">BELUM</span> <strong>Verifikasi akhir</strong> — Uji beban menyeluruh, validasi regresi akhir, dan sign-off rilis (DEMO).</li>
+        </ul>
+      </div>
+
+      <div class="section-box">
+        <h3>Aksi Cepat (DEMO)</h3>
+        <div class="controls" style="margin-bottom:0">
+          <button class="btn" data-action="true" onclick="navigateTo('katalog')">Cari 58 Tool MCP</button>
+          <button class="btn btn-secondary" data-action="true" onclick="navigateTo('csv')">Uji PII Guard CSV</button>
+          <button class="btn btn-secondary" data-action="true" onclick="runDemoAction('Sinkronisasi metadata DEMO')">Jalankan Simulasi Audit</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KATALOG TOOL -->
+    <section class="panel" id="panel-katalog">
+      <h2>Katalog Tool MCP (58 Tool)</h2>
+      <p class="subtitle">Cari dan filter berdasarkan kata kunci atau domain. Semua entri berstatus DEMO.</p>
+      <div class="controls">
+        <input class="input" type="search" id="toolSearch" placeholder="Cari nama atau deskripsi tool..." aria-label="Cari tool MCP">
+        <select class="select" id="toolDomain" aria-label="Filter domain tool">
+          <option value="ALL">Semua Domain (58)</option>
+          <option value="BI">BI (20)</option>
+          <option value="Sales">Sales (20)</option>
+          <option value="Marketing">Marketing (18)</option>
+        </select>
+        <span class="tag tag-info" id="toolCount" style="align-self:center;padding:6px 10px">Menampilkan 58 / 58</span>
+      </div>
+      <div class="tool-grid" id="toolGrid"></div>
+    </section>
+
+    <!-- 3. BI ANALITIK -->
+    <section class="panel" id="panel-bi">
+      <h2>BI Analitik <span class="tag tag-warn">DEMO</span></h2>
+      <p class="subtitle">Contoh metrik dan laporan analitik bisnis simulasi (bukan data nyata).</p>
+      <div class="grid">
+        <div class="card"><div class="card-label">Pendapatan Kuartal (DEMO)</div><div class="card-val">Rp 420 jt</div><div class="card-note">+12,4% simulasi</div></div>
+        <div class="card"><div class="card-label">Margin Kotor (DEMO)</div><div class="card-val">38,5%</div><div class="card-note">Target internal DEMO 40%</div></div>
+        <div class="card"><div class="card-label">Retensi Akun (DEMO)</div><div class="card-val">84%</div><div class="card-note">Kohort 90 hari DEMO</div></div>
+        <div class="card"><div class="card-label">Query BI Harian (DEMO)</div><div class="card-val">1.240</div><div class="card-note">Rata-rata beban simulasi</div></div>
+      </div>
+      <div class="section-box">
+        <h3>Tabel Ringkasan Segmen BI (DEMO)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Segmen</th><th>Pengguna Aktif (DEMO)</th><th>ARPU (DEMO)</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Enterprise</td><td>42</td><td>Rp 4.500.000</td><td><span class="tag tag-ok">DEMO Stabil</span></td></tr>
+              <tr><td>Menengah</td><td>185</td><td>Rp 1.200.000</td><td><span class="tag tag-ok">DEMO Tumbuh</span></td></tr>
+              <tr><td>UMKM</td><td>910</td><td>Rp 250.000</td><td><span class="tag tag-warn">DEMO Perlu Pantau</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SALES -->
+    <section class="panel" id="panel-sales">
+      <h2>Sales Pipeline <span class="tag tag-warn">DEMO</span></h2>
+      <p class="subtitle">Simulasi metrik penjualan dan daftar peluang. Tidak ada data pelanggan nyata.</p>
+      <div class="grid">
+        <div class="card"><div class="card-label">Nilai Pipeline (DEMO)</div><div class="card-val">Rp 1,28 M</div><div class="card-note">34 peluang aktif DEMO</div></div>
+        <div class="card"><div class="card-label">Win Rate (DEMO)</div><div class="card-val">26,8%</div><div class="card-note">Rata-rata 3 bulan DEMO</div></div>
+        <div class="card"><div class="card-label">Siklus Closing (DEMO)</div><div class="card-val">19 hr</div><div class="card-note">Simulasi B2B standar</div></div>
+        <div class="card"><div class="card-label">Lead Baru (DEMO)</div><div class="card-val">148</div><div class="card-note">Bulan berjalan DEMO</div></div>
+      </div>
+      <div class="section-box">
+        <h3>Peluang Teratas (DEMO)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID Peluang</th><th>Akun Simulasi</th><th>Tahap</th><th>Nilai (DEMO)</th></tr></thead>
+            <tbody>
+              <tr><td>OPP-D01</td><td>PT Contoh Nusantara</td><td>Negosiasi</td><td>Rp 180.000.000</td></tr>
+              <tr><td>OPP-D02</td><td>CV Demo Mandiri</td><td>Proposal</td><td>Rp 75.000.000</td></tr>
+              <tr><td>OPP-D03</td><td>Koperasi Sampel Jaya</td><td>Kualifikasi</td><td>Rp 42.000.000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. MARKETING -->
+    <section class="panel" id="panel-marketing">
+      <h2>Marketing &amp; Akuisisi <span class="tag tag-warn">DEMO</span></h2>
+      <p class="subtitle">Metrik kampanye simulasi untuk menguji tampilan konsol Growth OS.</p>
+      <div class="grid">
+        <div class="card"><div class="card-label">Impresi (DEMO)</div><div class="card-val">184 rb</div><div class="card-note">Lintas kanal simulasi</div></div>
+        <div class="card"><div class="card-label">CTR Rata-rata (DEMO)</div><div class="card-val">3,42%</div><div class="card-note">Kampanye organik &amp; berbayar</div></div>
+        <div class="card"><div class="card-label">CPL (DEMO)</div><div class="card-val">Rp 28 rb</div><div class="card-note">Biaya per lead simulasi</div></div>
+        <div class="card"><div class="card-label">ROAS (DEMO)</div><div class="card-val">3,9x</div><div class="card-note">Estimasi simulasi DEMO</div></div>
+      </div>
+      <div class="section-box">
+        <h3>Performa Kanal (DEMO)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kanal</th><th>Klik (DEMO)</th><th>Konversi (DEMO)</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Pencarian Organik</td><td>2.840</td><td>142</td><td><span class="tag tag-ok">DEMO Aktif</span></td></tr>
+              <tr><td>Email Newsletter</td><td>1.190</td><td>64</td><td><span class="tag tag-ok">DEMO Aktif</span></td></tr>
+              <tr><td>Iklan Sosial</td><td>2.260</td><td>88</td><td><span class="tag tag-warn">DEMO Uji A/B</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. UPLOAD CSV & PII GUARD -->
+    <section class="panel" id="panel-csv">
+      <h2>Upload CSV &amp; PII Guard</h2>
+      <p class="subtitle">File dibaca <strong>100% LOKAL</strong> di browser menggunakan FileReader. Tidak ada data yang dikirim ke server mana pun.</p>
+      <div class="section-box">
+        <h3>Cara Kerja PII Guard</h3>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+          PII Guard memindai nama header kolom untuk mendeteksi data sensitif seperti <strong>email</strong>, <strong>telepon/HP/WA</strong>, <strong>nama lengkap</strong>, <strong>NIK/KTP</strong>, dan <strong>alamat</strong>. Jika terdeteksi, sistem menampilkan peringatan dan menyamarkan nilai kolom tersebut pada pratinjau tabel (maksimal 10 baris pertama).
+        </p>
+        <div class="controls">
+          <input type="file" id="csvInput" accept=".csv,text/csv" class="input" data-action="true" aria-label="Pilih file CSV lokal">
+          <button class="btn" id="loadSampleCsv" data-action="true">Muat Contoh CSV DEMO</button>
+          <button class="btn btn-secondary" id="clearCsv" data-action="true">Bersihkan Pratinjau</button>
+        </div>
+        <div id="piiAlert" class="banner banner-warn hidden" style="margin:0 0 12px 0"></div>
+        <div class="table-wrap" id="csvPreview">
+          <p style="font-size:13px;color:var(--text-muted)">Belum ada CSV dimuat. Unggah file lokal atau klik <em>Muat Contoh CSV DEMO</em>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. KILL-SWITCH -->
+    <section class="panel" id="panel-killswitch">
+      <h2>Kill-Switch Darurat</h2>
+      <p class="subtitle">Hentikan seluruh tombol aksi DEMO di antarmuka secara instan. Setiap perubahan dicatat pada Audit Lokal (memori browser).</p>
+      <div class="kill-box">
+        <div style="font-size:13px;color:var(--text-muted)">Status Kontrol Aksi DEMO Saat Ini</div>
+        <div id="killStatusText" style="font-size:26px;font-weight:800;margin-top:6px;color:var(--ok)">NORMAL (Aksi Aktif)</div>
+        <button class="kill-btn btn-danger" id="killToggleBtn">AKTIFKAN KILL-SWITCH</button>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:12px">Memerlukan konfirmasi sebelum mengaktifkan atau menonaktifkan.</p>
+      </div>
+    </section>
+
+    <!-- 8. GERBANG KUALITAS -->
+    <section class="panel" id="panel-gerbang">
+      <h2>Gerbang Kualitas (10 / 13 Lulus)</h2>
+      <p class="subtitle">3 gerbang belum lulus dan TIDAK boleh diklaim selesai. Status jujur: BELUM production-ready.</p>
+      <div class="section-box">
+        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600">
+          <span>Progres Kelulusan Gerbang</span>
+          <span>10 / 13 (76,9%)</span>
+        </div>
+        <div class="progress-wrap" role="progressbar" aria-valuenow="10" aria-valuemin="0" aria-valuemax="13">
+          <div class="progress-bar" style="width:76.9%">10 Lulus</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>No</th><th>Gerbang Kualitas</th><th>Status</th><th>Catatan</th></tr></thead>
+            <tbody id="gatesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. AUDIT LOKAL -->
+    <section class="panel" id="panel-audit">
+      <h2>Audit Log (Lokal)</h2>
+      <p class="subtitle">Disimpan hanya di memori browser selama tab terbuka. Akan hilang jika halaman dimuat ulang.</p>
+      <div class="controls">
+        <button class="btn btn-secondary" data-action="true" onclick="runDemoAction('Uji tulis entri audit DEMO')">Tambah Entri Uji DEMO</button>
+        <button class="btn btn-secondary" data-action="true" onclick="clearAudit()">Kosongkan Log</button>
+      </div>
+      <div class="section-box">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Waktu</th><th>Aksi</th><th>Detail</th></tr></thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. TENTANG / STATUS -->
+    <section class="panel" id="panel-tentang">
+      <h2>Tentang &amp; Status Jujur Sistem</h2>
+      <p class="subtitle">Ringkasan spesifikasi file mandiri Growth OS Console.</p>
+      <div class="section-box">
+        <ul class="list">
+          <li><strong>Nama Aplikasi:</strong> Growth OS Console (MCP BI/Sales/Marketing)</li>
+          <li><strong>Format:</strong> Satu file HTML statis mandiri (CSS &amp; JS inline, tanpa CDN, tanpa font/library eksternal).</li>
+          <li><strong>Status MCP:</strong> 58 tool, 300 test, gerbang kualitas 10/13 lulus, 3 belum lulus.</li>
+          <li><strong>Kesiapan Produksi:</strong> <span class="tag tag-warn">BELUM production-ready</span></li>
+          <li><strong>Keamanan Data:</strong> Tidak ada koneksi backend, tidak ada data pribadi nyata, CSV diproses lokal di browser.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // --- DATA: 58 TOOL MCP (BI: 20, Sales: 20, Marketing: 18) ---
+  const toolSpecs = [
+    ["BI", "bi_ringkasan_kpi", "Mengambil ringkasan KPI bisnis utama (DEMO)."],
+    ["BI", "bi_tren_pendapatan", "Menganalisis tren pendapatan harian hingga kuartalan."],
+    ["BI", "bi_analisis_margin", "Menghitung margin kotor dan bersih per lini."],
+    ["BI", "bi_kohort_retensi", "Memantau retensi akun berdasarkan kohort waktu."],
+    ["BI", "bi_segmentasi_pelanggan", "Mengelompokkan akun menurut skala dan aktivitas."],
+    ["BI", "bi_anomali_metrik", "Mendeteksi lonjakan atau penurunan metrik tidak wajar."],
+    ["BI", "bi_perbandingan_periode", "Membandingkan performa antar periode fiskal."],
+    ["BI", "bi_distribusi_wilayah", "Memetakan kontribusi metrik per wilayah."],
+    ["BI", "bi_rasio_churn", "Menghitung tingkat berhenti berlangganan simulasi."],
+    ["BI", "bi_estimasi_ltv", "Memperkirakan nilai umur pelanggan (LTV)."],
+    ["BI", "bi_katalog_dimensi", "Menampilkan daftar dimensi laporan BI."],
+    ["BI", "bi_katalog_metrik", "Menampilkan definisi metrik terstandar."],
+    ["BI", "bi_validasi_skema", "Memeriksa kesesuaian skema dataset analitik."],
+    ["BI", "bi_audit_kualitas_data", "Mengecek nilai kosong dan duplikasi data."],
+    ["BI", "bi_pratinjau_query", "Menampilkan pratinjau hasil query ringkas."],
+    ["BI", "bi_ekspor_ringkasan", "Menyiapkan ringkasan tabel BI siap unduh."],
+    ["BI", "bi_prediksi_sederhana", "Membuat proyeksi linear sederhana (DEMO)."],
+    ["BI", "bi_breakdown_produk", "Memecah kontribusi performa per produk."],
+    ["BI", "bi_monitor_target", "Membandingkan capaian terhadap target internal."],
+    ["BI", "bi_catatan_dashboard", "Menyimpan catatan konteks pada panel BI."],
+
+    ["Sales", "sales_ringkasan_pipeline", "Menampilkan nilai total dan jumlah peluang aktif."],
+    ["Sales", "sales_daftar_peluang", "Mengambil daftar peluang berdasarkan tahap."],
+    ["Sales", "sales_detail_akun", "Melihat ringkasan aktivitas akun simulasi."],
+    ["Sales", "sales_win_rate", "Menghitung rasio keberhasilan closing."],
+    ["Sales", "sales_siklus_penjualan", "Mengukur rata-rata durasi dari lead ke closing."],
+    ["Sales", "sales_proyeksi_kuota", "Membandingkan pipeline terhadap kuota tim."],
+    ["Sales", "sales_skor_lead", "Memberi skor prioritas pada prospek (DEMO)."],
+    ["Sales", "sales_followup_terjadwal", "Mendaftar pengingat tindak lanjut prospek."],
+    ["Sales", "sales_alasan_kalah", "Merangkum alasan utama peluang tidak closing."],
+    ["Sales", "sales_aktivitas_rep", "Merekap panggilan, email, dan demo per rep."],
+    ["Sales", "sales_histori_tahap", "Melacak perpindahan tahap sebuah peluang."],
+    ["Sales", "sales_peringatan_stagnan", "Menandai peluang yang terlalu lama di satu tahap."],
+    ["Sales", "sales_bundle_produk", "Menyarankan paket produk sesuai kebutuhan simulasi."],
+    ["Sales", "sales_validasi_diskon", "Memeriksa batas diskon sesuai kebijakan DEMO."],
+    ["Sales", "sales_ringkasan_kontrak", "Menampilkan status persetujuan kontrak simulasi."],
+    ["Sales", "sales_prediksi_closing", "Mengestimasi peluang closing bulan berjalan."],
+    ["Sales", "sales_analisa_kompetitor", "Mencatat perbandingan singkat dengan kompetitor."],
+    ["Sales", "sales_distribusi_teritori", "Menyeimbangkan beban akun antar wilayah."],
+    ["Sales", "sales_daftar_perpanjangan", "Memantau kontrak yang mendekati masa perpanjangan."],
+    ["Sales", "sales_draf_proposal", "Menyusun kerangka proposal penjualan ringkas."],
+
+    ["Marketing", "mkt_ringkasan_kampanye", "Menampilkan performa keseluruhan kampanye DEMO."],
+    ["Marketing", "mkt_analisis_kanal", "Membandingkan efektivitas tiap kanal akuisisi."],
+    ["Marketing", "mkt_hitung_cpl", "Menghitung biaya per lead untuk periode tertentu."],
+    ["Marketing", "mkt_hitung_roas", "Mengukur imbal hasil belanja iklan (DEMO)."],
+    ["Marketing", "mkt_ctr_iklan", "Menganalisis rasio klik tayang tiap materi iklan."],
+    ["Marketing", "mkt_funnel_konversi", "Memetakan penurunan konversi di tiap tahap funnel."],
+    ["Marketing", "mkt_uji_ab", "Mengevaluasi hasil eksperimen A/B sederhana."],
+    ["Marketing", "mkt_segmen_audiens", "Mengelola kriteria segmen audiens simulasi."],
+    ["Marketing", "mkt_performa_email", "Merekap tingkat buka dan klik email kampanye."],
+    ["Marketing", "mkt_kalender_konten", "Menampilkan jadwal distribusi konten."],
+    ["Marketing", "mkt_sumber_trafik", "Mengelompokkan kunjungan berdasarkan sumber UTM."],
+    ["Marketing", "mkt_atribusi_awal", "Menyajikan model atribusi sentuhan pertama."],
+    ["Marketing", "mkt_atribusi_akhir", "Menyajikan model atribusi sentuhan terakhir."],
+    ["Marketing", "mkt_cek_utm", "Memvalidasi format parameter UTM tautan."],
+    ["Marketing", "mkt_skor_keterlibatan", "Mengukur tingkat interaksi audiens pada konten."],
+    ["Marketing", "mkt_alokasi_anggaran", "Menampilkan pembagian anggaran iklan simulasi."],
+    ["Marketing", "mkt_draf_copy", "Membuat kerangka pesan kampanye singkat."],
+    ["Marketing", "mkt_audit_halaman", "Memeriksa kelengkapan elemen dasar landing page."]
+  ];
+
+  // --- DATA: 13 GERBANG KUALITAS (10 LULUS, 3 BELUM) ---
+  const gates = [
+    ["Struktur skema 58 tool MCP", true, "Tervalidasi (DEMO)"],
+    ["Validasi parameter input dasar", true, "Tervalidasi (DEMO)"],
+    ["Suite unit test (300 test terdaftar)", true, "Terdaftar (DEMO)"],
+    ["Isolasi domain BI/Sales/Marketing", true, "Terpisah logis (DEMO)"],
+    ["Deteksi header sensitif PII Guard", true, "Berjalan lokal di browser"],
+    ["Masking pratinjau CSV 10 baris", true, "Aktif di antarmuka"],
+    ["Kontrol kill-switch antarmuka", true, "Aktif dengan konfirmasi"],
+    ["Pencatatan audit lokal (memori)", true, "Aktif per sesi tab"],
+    ["Label DEMO & status jujur", true, "Ditampilkan di seluruh panel"],
+    ["Aksesibilitas dasar & responsif", true, "Label dan aria-label tersedia"],
+    ["Keamanan produksi", false, "BELUM LULUS — pengerasan & audit akses (DEMO)"],
+    ["Observabilitas", false, "BELUM LULUS — tracing & log terpusat (DEMO)"],
+    ["Verifikasi akhir", false, "BELUM LULUS — uji beban & sign-off rilis (DEMO)"]
+  ];
+
+  // --- STATE ---
+  let killActive = false;
+  const auditLogs = [];
+
+  function addAudit(action, detail) {
+    const now = new Date().toLocaleTimeString("id-ID", { hour12: false });
+    auditLogs.unshift({ time: now, action, detail });
+    renderAudit();
+  }
+
+  function renderAudit() {
+    const body = document.getElementById("auditBody");
+    const badge = document.getElementById("auditBadge");
+    badge.textContent = String(auditLogs.length);
+    if (!auditLogs.length) {
+      body.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted)">Log audit kosong.</td></tr>';
+      return;
+    }
+    body.innerHTML = auditLogs.map(r =>
+      `<tr><td>${esc(r.time)}</td><td><strong>${esc(r.action)}</strong></td><td>${esc(r.detail)}</td></tr>`
+    ).join("");
+  }
+
+  function clearAudit() {
+    if (killActive) return;
+    auditLogs.length = 0;
+    addAudit("Audit dikosongkan", "Pengguna mengosongkan log lokal di memori browser.");
+  }
+
+  function runDemoAction(label) {
+    if (killActive) return;
+    addAudit("Aksi DEMO", label);
+    alert("Simulasi berhasil dicatat ke Audit Lokal: " + label);
+  }
+
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, s => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[s]));
+  }
+
+  // --- NAVIGASI ---
+  const navBtns = document.querySelectorAll(".nav-btn");
+  const panels = document.querySelectorAll(".panel");
+  const pageTitle = document.getElementById("pageTitle");
+  const sidebar = document.getElementById("sidebar");
+
+  function navigateTo(panelId) {
+    panels.forEach(p => p.classList.toggle("active", p.id === "panel-" + panelId));
+    navBtns.forEach(b => {
+      const active = b.dataset.panel === panelId;
+      b.classList.toggle("active", active);
+      if (active) pageTitle.textContent = b.childNodes[0].textContent.trim();
+    });
+    sidebar.classList.remove("open");
+  }
+
+  navBtns.forEach(btn => btn.addEventListener("click", () => navigateTo(btn.dataset.panel)));
+  document.getElementById("menuToggle").addEventListener("click", () => sidebar.classList.toggle("open"));
+
+  // --- KATALOG 58 TOOL ---
+  const toolGrid = document.getElementById("toolGrid");
+  const toolSearch = document.getElementById("toolSearch");
+  const toolDomain = document.getElementById("toolDomain");
+  const toolCount = document.getElementById("toolCount");
+
+  function renderTools() {
+    const q = toolSearch.value.trim().toLowerCase();
+    const dom = toolDomain.value;
+    const filtered = toolSpecs.filter(([d, name, desc]) => {
+      const okDom = dom === "ALL" || d === dom;
+      const okQ = !q || name.toLowerCase().includes(q) || desc.toLowerCase().includes(q) || d.toLowerCase().includes(q);
+      return okDom && okQ;
+    });
+    toolCount.textContent = `Menampilkan ${filtered.length} / ${toolSpecs.length}`;
+    if (!filtered.length) {
+      toolGrid.innerHTML = '<div style="color:var(--text-muted);font-size:13px">Tidak ada tool yang cocok dengan pencarian.</div>';
+      return;
+    }
+    toolGrid.innerHTML = filtered.map(([d, name, desc]) => `
+      <article class="tool-card">
+        <div class="tool-head">
+          <div class="tool-name">${esc(name)}</div>
+          <span class="tag tag-info">${esc(d)}</span>
+        </div>
+        <div class="tool-desc">${esc(desc)}</div>
+        <div style="margin-top:auto"><span class="tag tag-warn">DEMO</span></div>
+      </article>
+    `).join("");
+  }
+  toolSearch.addEventListener("input", renderTools);
+  toolDomain.addEventListener("change", renderTools);
+
+  // --- GERBANG KUALITAS ---
+  document.getElementById("gatesBody").innerHTML = gates.map(([name, pass, note], i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${esc(name)}</td>
+      <td><span class="tag ${pass ? "tag-ok" : "tag-err"}">${pass ? "LULUS" : "BELUM"}</span></td>
+      <td style="color:var(--text-muted)">${esc(note)}</td>
+    </tr>
+  `).join("");
+
+  // --- KILL-SWITCH ---
+  const killBtn = document.getElementById("killToggleBtn");
+  const killStatusText = document.getElementById("killStatusText");
+  const killBanner = document.getElementById("killBanner");
+
+  function applyKillState() {
+    document.querySelectorAll("[data-action='true']").forEach(el => {
+      el.disabled = killActive;
+    });
+    killBanner.classList.toggle("hidden", !killActive);
+    if (killActive) {
+      killStatusText.textContent = "BERHENTI (Kill-Switch Aktif)";
+      killStatusText.style.color = "var(--err)";
+      killBtn.textContent = "NONAKTIFKAN KILL-SWITCH";
+      killBtn.className = "kill-btn btn-ok";
+    } else {
+      killStatusText.textContent = "NORMAL (Aksi Aktif)";
+      killStatusText.style.color = "var(--ok)";
+      killBtn.textContent = "AKTIFKAN KILL-SWITCH";
+      killBtn.className = "kill-btn btn-danger";
+    }
+  }
+
+  killBtn.addEventListener("click", () => {
+    const msg = killActive
+      ? "Nonaktifkan Kill-Switch dan aktifkan kembali tombol aksi DEMO?"
+      : "Aktifkan Kill-Switch untuk menghentikan semua aksi DEMO di antarmuka?";
+    if (!confirm(msg)) return;
+    killActive = !killActive;
+    applyKillState();
+    addAudit("Kill-Switch", killActive ? "DIAKTIFKAN — semua aksi DEMO dihentikan." : "DINONAKTIFKAN — aksi DEMO kembali aktif.");
+  });
+
+  // --- UPLOAD CSV & PII GUARD (100% LOKAL) ---
+  const PII_PATTERNS = /email|e-mail|telepon|telp|phone|hp|wa|whatsapp|nama[_\s-]*lengkap|full[_\s-]*name|nik|ktp|alamat|address/i;
+  const csvInput = document.getElementById("csvInput");
+  const piiAlert = document.getElementById("piiAlert");
+  const csvPreview = document.getElementById("csvPreview");
+
+  function parseCSV(text) {
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim().length > 0);
+    return lines.map(line => {
+      const cells = [];
+      let cur = "", inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQ = !inQ; }
+        else if (ch === "," && !inQ) { cells.push(cur.trim()); cur = ""; }
+        else { cur += ch; }
+      }
+      cells.push(cur.trim());
+      return cells;
+    });
+  }
+
+  function maskValue(val) {
+    const s = String(val);
+    if (!s) return "";
+    if (s.includes("@")) {
+      const parts = s.split("@");
+      return parts[0].slice(0, 1) + "***@" + (parts[1] || "***");
+    }
+    if (s.length <= 4) return "****";
+    return s.slice(0, 2) + "***" + s.slice(-2);
+  }
+
+  function renderCSV(text, sourceLabel) {
+    const rows = parseCSV(text);
+    if (!rows.length) {
+      csvPreview.innerHTML = '<p style="font-size:13px;color:var(--text-muted)">File CSV kosong atau tidak terbaca.</p>';
+      piiAlert.classList.add("hidden");
+      return;
+    }
+    const headers = rows[0];
+    const sensitiveIdx = headers.map((h, i) => PII_PATTERNS.test(h) ? i : -1).filter(i => i >= 0);
+    const dataRows = rows.slice(1, 11); // maksimal 10 baris pertama
+
+    if (sensitiveIdx.length) {
+      const names = sensitiveIdx.map(i => headers[i]).join(", ");
+      piiAlert.innerHTML = `<span><strong>PII Guard Peringatan:</strong> Terdeteksi kolom sensitif (<strong>${esc(names)}</strong>). Nilai kolom tersebut disamarkan pada pratinjau lokal.</span>`;
+      piiAlert.classList.remove("hidden");
+    } else {
+      piiAlert.classList.add("hidden");
+    }
+
+    const th = headers.map((h, i) =>
+      `<th>${esc(h)}${sensitiveIdx.includes(i) ? ' <span class="tag tag-err">PII</span>' : ""}</th>`
+    ).join("");
+    const tb = dataRows.map(r => `<tr>${headers.map((_, i) => {
+      const val = r[i] ?? "";
+      return `<td>${esc(sensitiveIdx.includes(i) ? maskValue(val) : val)}</td>`;
+    }).join("")}</tr>`).join("");
+
+    csvPreview.innerHTML = `
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">
+        Sumber: <strong>${esc(sourceLabel)}</strong> • Menampilkan ${dataRows.length} baris pertama (maks. 10 baris).
+      </div>
+      <table><thead><tr>${th}</tr></thead><tbody>${tb || '<tr><td colspan="'+headers.length+'">Tidak ada baris data.</td></tr>'}</tbody></table>
+    `;
+    addAudit("CSV Dibaca Lokal", `${sourceLabel} (${sensitiveIdx.length} kolom sensitif terdeteksi).`);
+  }
+
+  csvInput.addEventListener("change", (e) => {
+    if (killActive) return;
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => renderCSV(String(reader.result || ""), file.name);
+    reader.readAsText(file);
+  });
+
+  document.getElementById("loadSampleCsv").addEventListener("click", () => {
+    if (killActive) return;
+    const sample = [
+      "id,nama_lengkap,email,telepon,nik,alamat,segmen,nilai_demo",
+      "1,Budi Contoh,budi.contoh@example.test,081200000001,3201000000000001,Jl. Demo No. 1,UMKM,250000",
+      "2,Siti Sampel,siti.sampel@example.test,081200000002,3201000000000002,Jl. Demo No. 2,Menengah,1200000",
+      "3,Andi Uji,andi.uji@example.test,081200000003,3201000000000003,Jl. Demo No. 3,Enterprise,4500000"
+    ].join("\n");
+    renderCSV(sample, "contoh-demo-pii.csv");
+  });
+
+  document.getElementById("clearCsv").addEventListener("click", () => {
+    if (killActive) return;
+    csvInput.value = "";
+    piiAlert.classList.add("hidden");
+    csvPreview.innerHTML = '<p style="font-size:13px;color:var(--text-muted)">Pratinjau dibersihkan.</p>';
+  });
+
+  // --- INIT ---
+  renderTools();
+  addAudit("Inisialisasi", "Growth OS Console dimuat (DEMO, 58 tool, 300 test, gerbang 10/13).");
+</script>
+</body>
+</html>
