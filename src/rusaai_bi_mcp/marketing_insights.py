@@ -362,7 +362,7 @@ PLATFORM_FIELDS.update({
     "meta_ads": PLATFORM_FIELDS["meta"],
     "tiktok_ads": PLATFORM_FIELDS["tiktok"],
     "shopee_ads": PLATFORM_FIELDS["shopee"],
-    "google_ads": {"date": "date", "customer_id": "account_id", "campaign_id": "campaign_id", "ad_group_id": "ad_id", "cost_micros": "spend", "currency": "currency"},
+    "google_ads": {"date": "date", "customer_id": "account_id", "campaign_id": "campaign_id", "ad_group_id": "ad_id", "impressions": "impressions", "clicks": "clicks", "cost_micros": "spend", "conversions": "conversions", "conversions_value": "revenue", "currency": "currency"},
     "ga4": {"date": "date", "screenPageViews": "impressions", "engagementEvents": "clicks", "conversions": "conversions", "totalRevenue": "revenue", "currency": "currency"},
     "search_console": {"date": "date", "page": "campaign_id", "query": "ad_id"},
     "tiktok_organic": {"date": "date", "open_id": "account_id", "video_id": "ad_id", "video_views": "impressions", "likes": "clicks"},
