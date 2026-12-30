@@ -156,7 +156,7 @@ def _normalize_row(platform, row):
 def marketing_normalize_insights(args):
     platform = args.get("platform")
     if not isinstance(platform, str) or platform not in PLATFORM_FIELDS:
-        return _need("platform (meta, youtube, tiktok, shopee)")
+        return _need("platform (meta, youtube, tiktok, shopee, meta_ads, google_ads, ga4, search_console, tiktok_ads, tiktok_organic, shopee_ads, shopee_affiliate, tokopedia, linkedin, x, pinterest, whatsapp_business, email)")
     rows = _input_rows(args)
     if rows is None:
         return _need("rows or csv (exactly one, 1..1000 valid rows)")
@@ -354,3 +354,23 @@ def marketing_calculate_cac_ltv_payback(args):
                 "cac": _rounded(spend / customers), "observed_contribution_ltv": _rounded(cumulative / customers),
                 "payback_month": payback, "payback_reached": payback is not None,
                 "evidence": evidence}
+
+
+# Lapisan konektor marketing (marketing_connectors): alias nama platform
+# registry dan pemetaan field platform baru ke skema kanonis FIELDS.
+PLATFORM_FIELDS.update({
+    "meta_ads": PLATFORM_FIELDS["meta"],
+    "tiktok_ads": PLATFORM_FIELDS["tiktok"],
+    "shopee_ads": PLATFORM_FIELDS["shopee"],
+    "google_ads": {"date": "date", "customer_id": "account_id", "campaign_id": "campaign_id", "ad_group_id": "ad_id", "cost_micros": "spend", "currency": "currency"},
+    "ga4": {"date": "date", "screenPageViews": "impressions", "engagementEvents": "clicks", "conversions": "conversions", "totalRevenue": "revenue", "currency": "currency"},
+    "search_console": {"date": "date", "page": "campaign_id", "query": "ad_id"},
+    "tiktok_organic": {"date": "date", "open_id": "account_id", "video_id": "ad_id", "video_views": "impressions", "likes": "clicks"},
+    "shopee_affiliate": {"date": "date", "affiliate_id": "account_id", "clicks": "clicks", "orders": "conversions", "commission": "revenue", "currency": "currency"},
+    "tokopedia": {"date": "date", "shop_id": "account_id", "product_id": "ad_id", "product_views": "impressions", "clicks": "clicks", "orders": "conversions", "revenue": "revenue", "currency": "currency"},
+    "linkedin": {"date": "date", "account_id": "account_id", "campaign_id": "campaign_id", "impressions": "impressions", "clicks": "clicks", "costInUsd": "spend", "currency": "currency"},
+    "x": {"date": "date", "impression_count": "impressions", "engagement": "clicks"},
+    "pinterest": {"date": "date", "ad_account_id": "account_id", "campaign_id": "campaign_id", "impressions": "impressions", "clicks": "clicks", "spend": "spend", "conversions": "conversions", "currency": "currency"},
+    "whatsapp_business": {"date": "date", "phone_number_id": "account_id", "messages_sent": "impressions", "messages_read": "clicks", "messages_delivered": "conversions"},
+    "email": {"date": "date", "provider": "account_id", "campaign_id": "campaign_id", "delivered": "impressions", "clicks": "clicks", "conversions": "conversions", "currency": "currency"},
+})
