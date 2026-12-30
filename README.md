@@ -150,7 +150,22 @@ Commit atau rollback sebelum koneksi dikembalikan ke pool. RLS
 mempercayai nilai tersebut, sehingga akses SQL langsung dengan
 identitas runtime harus terbatas pada aplikasi.
 
-Job ini menguji schema dengan role aplikasi pada PostgreSQL live.
-Endpoint Growth OS saat ini masih memakai file CSV lokal. Pengujian
-end-to-end HTTP dengan penyimpanan PostgreSQL dan provisioning login
-pilot belum tercakup.
+### Penyimpanan PostgreSQL opsional untuk HTTP
+
+Set `RUSA_BI_PG_DSN` saat startup dengan login terbatas yang mewarisi
+`growth_os_app` dan provision tenant di `growth_tenants`. Terapkan
+migrasi terlebih dahulu, termasuk kolom payload baru. Pasang driver
+opsional dengan `python -m pip install 'psycopg[binary]>=3.2,<4'`.
+Tanpa DSN, endpoint tetap menggunakan file CSV lokal. File lokal
+tidak disalin otomatis. Dengan DSN dan tanpa driver, startup menolak
+dengan pesan eksplisit. Galat PostgreSQL menghasilkan HTTP 503 tanpa
+menampilkan DSN atau berpindah ke CSV.
+
+Upload tetap melalui scope, kill-switch dan sanitasi CSV yang sama.
+Payload tersanitasi disimpan pada `growth_datasets`. Metadata lama
+tanpa payload menghasilkan daftar kosong. Server menggunakan satu
+koneksi PostgreSQL di bawah lock, menyetel tenant dari token dengan
+`set_config(..., true)`, lalu commit atau rollback per request.
+Koneksi bermasalah dibuang dan koneksi aktif ditutup saat server
+ditutup. Job `postgres-rls` menguji SQL dan HTTP dengan login terbatas
+pada PostgreSQL 16 sementara.

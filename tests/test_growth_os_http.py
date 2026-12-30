@@ -27,6 +27,15 @@ def store():
     })
 
 
+class GrowthOSDriverTest(unittest.TestCase):
+    def test_configured_postgres_without_driver_fails_at_startup(self):
+        with patch.dict("sys.modules", {"psycopg": None}), patch.dict(
+            "os.environ", {"RUSA_BI_PG_DSN": "fixture-dsn"}
+        ):
+            with self.assertRaisesRegex(RuntimeError, "RUSA_BI_PG_DSN requires psycopg 3"):
+                make_server("127.0.0.1", 0, token_store=store())
+
+
 class GrowthOSHTTPTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
