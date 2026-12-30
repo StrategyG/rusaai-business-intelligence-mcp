@@ -81,9 +81,13 @@ def tenant_dir(root: Path, tenant_id: str) -> Path:
     return Path(root) / digest
 
 
-def store_csv(root: Path, tenant_id: str, filename: str, raw: bytes) -> dict:
-    if not _SAFE_NAME.match(filename or "") or ".." in filename:
+def validate_dataset_ref(ref: str) -> None:
+    if not _SAFE_NAME.match(ref or "") or ".." in ref:
         raise GrowthOSError("bad_filename")
+
+
+def store_csv(root: Path, tenant_id: str, filename: str, raw: bytes) -> dict:
+    validate_dataset_ref(filename)
     clean, meta = sanitize_csv(raw, tenant_id)
     directory = tenant_dir(root, tenant_id)
     directory.mkdir(parents=True, exist_ok=True)
@@ -99,8 +103,7 @@ def store_csv(root: Path, tenant_id: str, filename: str, raw: bytes) -> dict:
 
 def read_dataset(root: Path, tenant_id: str, dataset_ref: str) -> list[dict]:
     """IDOR guard: another tenant's ref resolves inside own dir -> 0 rows."""
-    if not _SAFE_NAME.match(dataset_ref or "") or ".." in dataset_ref:
-        raise GrowthOSError("bad_filename")
+    validate_dataset_ref(dataset_ref)
     if not tenant_id or not tenant_id.strip():
         raise GrowthOSError("empty_tenant")
     directory = tenant_dir(root, tenant_id)

@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS growth_datasets (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, dataset_ref)
 );
+-- Existing metadata-only rows retain a NULL payload.
+ALTER TABLE growth_datasets ADD COLUMN IF NOT EXISTS csv_payload TEXT;
 CREATE TABLE IF NOT EXISTS growth_orders (
     tenant_id TEXT NOT NULL REFERENCES growth_tenants(tenant_id),
     order_id TEXT NOT NULL,

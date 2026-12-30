@@ -66,3 +66,14 @@ jobs:
             echo "PASS migration application ${pass}/2"
           done
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/growth_os_rls.sql
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exercise Growth OS HTTP against PostgreSQL
+        env:
+          RUSA_BI_PG_DSN: "host=127.0.0.1 port=5432 dbname=growth_test user=growth_http_test"
+          PYTHONPATH: src
+        run: |
+          python -m pip install 'psycopg[binary]>=3.2,<4'
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/growth_os_http_fixture.sql
+          python -m unittest discover -s tests/integration -v

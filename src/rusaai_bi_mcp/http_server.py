@@ -30,12 +30,22 @@ from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
 from .growth_os import CONSOLE_HTML, CSP, GrowthOSError, read_dataset, store_csv
 from .kill_switch import AuditEvent, KillSwitchManager, Operation
+from .growth_os_postgres import GrowthStorageUnavailable, PostgresGrowthStore
 from .rate_limit import SlidingWindowRateLimiter
 
 LOGGER = logging.getLogger(__name__)
 
 
 class MCPHTTPServer(ThreadingHTTPServer):
+    growth_store: PostgresGrowthStore | None = None
+
+    def server_close(self):
+        try:
+            super().server_close()
+        finally:
+            if self.growth_store is not None:
+                self.growth_store.close()
+
     def handle_error(self, request, client_address):
         LOGGER.error("mcp_http request_failed")
 
@@ -106,6 +116,10 @@ def make_server(
     pilot_read_only = os.environ.get("RUSA_BI_PILOT_READ_ONLY", "").strip().lower() not in {
         "", "0", "false", "no", "off",
     }
+
+    dsn = os.environ.get("RUSA_BI_PG_DSN", "").strip()
+    pg_store = PostgresGrowthStore(dsn) if dsn else None
+    dataset_root = Path(data_dir or ".") / "growth-os"
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -185,10 +199,13 @@ def make_server(
                     return
                 ref = (parse_qs(urlparse(self.path).query).get("ref") or [""])[0]
                 try:
-                    rows = read_dataset(Path(data_dir or ".") / "growth-os",
-                                        identity.tenant_id, ref)
+                    rows = (pg_store.read_dataset(identity.tenant_id, ref) if pg_store
+                            else read_dataset(dataset_root, identity.tenant_id, ref))
                 except GrowthOSError as exc:
                     self._send(400, {"error": exc.code})
+                    return
+                except GrowthStorageUnavailable:
+                    self._send(503, {"error": "growth_storage_unavailable"})
                     return
                 self._send(200, {"rows": rows, "count": len(rows)})
             elif self.path == "/healthz":
@@ -228,10 +245,13 @@ def make_server(
                 if not self._allow_growth_os(identity, Operation.WRITE, "upload"):
                     return
                 try:
-                    meta = store_csv(Path(data_dir or ".") / "growth-os",
-                                     identity.tenant_id, name, raw)
+                    meta = (pg_store.store_csv(identity.tenant_id, name, raw) if pg_store
+                            else store_csv(dataset_root, identity.tenant_id, name, raw))
                 except GrowthOSError as exc:
                     self._send(400, {"error": exc.code})
+                    return
+                except GrowthStorageUnavailable:
+                    self._send(503, {"error": "growth_storage_unavailable"})
                     return
                 self._send(200, meta)
                 return
@@ -325,6 +345,7 @@ def make_server(
             "HTTP polos hanya untuk loopback; host non-loopback wajib TLS"
         )
     server = MCPHTTPServer((host, port), Handler)
+    server.growth_store = pg_store
     if tls_certfile and tls_keyfile:
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
