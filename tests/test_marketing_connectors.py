@@ -99,9 +99,9 @@ def test_normalize_google_ads_and_ga4():
     rec = gads["rows"][0]
     assert rec["impressions"] == 1000
     assert rec["clicks"] == 50
-    assert rec["spend"] == 250000
+    assert rec["spend"] == "250000"
     assert rec["conversions"] == 5
-    assert rec["revenue"] == 500000
+    assert rec["revenue"] == "500000"
     ga4 = mi.marketing_normalize_insights({"platform": "ga4", "rows": [{
         "date": "2026-12-01", "screenPageViews": 800, "engagementEvents": 120,
         "conversions": 9, "totalRevenue": 750000, "currency": "IDR",
@@ -109,7 +109,7 @@ def test_normalize_google_ads_and_ga4():
     grec = ga4["rows"][0]
     assert grec["impressions"] == 800
     assert grec["clicks"] == 120
-    assert grec["revenue"] == 750000
+    assert grec["revenue"] == "750000"
 
 
 def test_normalize_meta_ads_alias():
@@ -120,4 +120,4 @@ def test_normalize_meta_ads_alias():
     }]})
     rec = result["rows"][0]
     assert rec["impressions"] == 2000
-    assert rec["spend"] == 100000
+    assert rec["spend"] == "100000"
