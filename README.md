@@ -127,3 +127,30 @@ upload ditolak sejak startup. Status manager bersifat in-memory.
 Callback audit menerima keputusan termasuk penolakan mode pilot.
 Default mencatat operasi, keputusan, serta alasan tanpa token atau
 payload. Kegagalan evaluasi atau audit menghasilkan HTTP 503.
+
+### Verifikasi PostgreSQL 16 Growth OS
+
+Job CI `postgres-rls` memakai database PostgreSQL 16 sementara. Untuk
+mengulang dengan database uji kosong, atur koneksi `psql` ke database
+tersebut. Jalankan migrasi dua kali, lalu jalankan fixture integrasi.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f db/growth_os_pg16.sql
+psql -X -v ON_ERROR_STOP=1 -f db/growth_os_pg16.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/growth_os_rls.sql
+```
+
+Jalankan migrasi dengan identitas administrasi terpisah. Login runtime
+mewarisi role `growth_os_app` dan tidak boleh menjadi owner tabel,
+superuser, memiliki `BYPASSRLS`, atau mewarisi hak administratif.
+Untuk setiap transaksi, ambil tenant dari identitas terautentikasi,
+jalankan `SELECT set_config('app.tenant_id', <parameter tenant>, true)`
+dengan parameter terikat, lalu jalankan query pada koneksi yang sama.
+Commit atau rollback sebelum koneksi dikembalikan ke pool. RLS
+mempercayai nilai tersebut, sehingga akses SQL langsung dengan
+identitas runtime harus terbatas pada aplikasi.
+
+Job ini menguji schema dengan role aplikasi pada PostgreSQL live.
+Endpoint Growth OS saat ini masih memakai file CSV lokal. Pengujian
+end-to-end HTTP dengan penyimpanan PostgreSQL dan provisioning login
+pilot belum tercakup.
