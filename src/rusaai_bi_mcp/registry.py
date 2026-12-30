@@ -179,7 +179,7 @@ MARKETING_TOOLS = (
     ToolDefinition(
         "marketing_normalize_insights", "Normalisasi baris atau CSV insights yang disuplai pengguna.",
         {**_schema(["platform"], {
-            "platform": {"enum": ["meta", "youtube", "tiktok", "shopee"]},
+            "platform": {"enum": ["meta", "youtube", "tiktok", "shopee", "meta_ads", "google_ads", "ga4", "search_console", "tiktok_ads", "tiktok_organic", "shopee_ads", "shopee_affiliate", "tokopedia", "linkedin", "x", "pinterest", "whatsapp_business", "email"]},
             "rows": _MARKETING_ROWS, "csv": {"type": "string", "maxLength": 500000},
         }), "oneOf": [{"required": ["rows"]}, {"required": ["csv"]}]},
     ),
