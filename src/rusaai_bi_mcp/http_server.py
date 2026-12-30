@@ -26,6 +26,7 @@ from .sales import SALES
 from .auth import AuthIdentity, TokenStore
 from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
+from .growth_os import CONSOLE_HTML, CSP, GrowthOSError, read_dataset, store_csv
 from .rate_limit import SlidingWindowRateLimiter
 
 LOGGER = logging.getLogger(__name__)
@@ -104,6 +105,9 @@ def make_server(
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Connection", "close")
+            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.close_connection = True
             LOGGER.info("mcp_http status=%d", status)
@@ -116,6 +120,34 @@ def make_server(
                     "authorization_servers": [oauth_validator.issuer],
                     "bearer_methods_supported": ["header"],
                 })
+            elif self.path == "/growth-os":
+                body = CONSOLE_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Security-Policy", CSP)
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.close_connection = True
+                self.wfile.write(body)
+            elif self.path.startswith("/growth-os/dataset"):
+                identity = token_store.authenticate(self.headers.get("Authorization"))
+                if identity is None:
+                    self._send(401, {"error": "unauthorized"})
+                    return
+                if "bi.read" not in identity.scopes:
+                    self._send(403, {"error": "insufficient_scope", "required": "bi.read"})
+                    return
+                from urllib.parse import parse_qs, urlparse
+                ref = (parse_qs(urlparse(self.path).query).get("ref") or [""])[0]
+                try:
+                    rows = read_dataset(Path(data_dir or ".") / "growth-os",
+                                        identity.tenant_id, ref)
+                except GrowthOSError as exc:
+                    self._send(400, {"error": exc.code})
+                    return
+                self._send(200, {"rows": rows, "count": len(rows)})
             elif self.path == "/healthz":
                 self._send(200, {"status": "ok"})
             else:
@@ -127,6 +159,36 @@ def make_server(
                 for h in ("Authorization", "Content-Length", "Host", "Origin", "Content-Type")
             ):
                 self._send(400, {"error": "ambiguous_headers"})
+                return
+            if self.path.startswith("/growth-os/upload"):
+                identity = token_store.authenticate(self.headers.get("Authorization"))
+                if identity is None:
+                    self._send(401, {"error": "unauthorized"})
+                    return
+                if "bi.write" not in identity.scopes:
+                    self._send(403, {"error": "insufficient_scope", "required": "bi.write"})
+                    return
+                if not limiter.allow(identity.tenant_id):
+                    self._send(429, {"error": "rate_limited"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    self._send(400, {"error": "invalid_content_length"})
+                    return
+                if length <= 0 or length > 16 * 1024 * 1024:
+                    self._send(413, {"error": "body_too_large_or_empty"})
+                    return
+                from urllib.parse import parse_qs, urlparse
+                name = (parse_qs(urlparse(self.path).query).get("filename") or [""])[0]
+                raw = self.rfile.read(length)
+                try:
+                    meta = store_csv(Path(data_dir or ".") / "growth-os",
+                                     identity.tenant_id, name, raw)
+                except GrowthOSError as exc:
+                    self._send(400, {"error": exc.code})
+                    return
+                self._send(200, meta)
                 return
             if self.path != "/mcp":
                 self._send(404, {"error": "not_found"})
