@@ -17,9 +17,11 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+import os
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Callable
 
 from .app import build_dispatcher
 from .sales import SALES
@@ -27,6 +29,7 @@ from .auth import AuthIdentity, TokenStore
 from .protocol import (ProtocolError, parse_strict_json,
                        validate_envelope, validate_http_headers)
 from .growth_os import CONSOLE_HTML, CSP, GrowthOSError, read_dataset, store_csv
+from .kill_switch import AuditEvent, KillSwitchManager, Operation
 from .rate_limit import SlidingWindowRateLimiter
 
 LOGGER = logging.getLogger(__name__)
@@ -74,6 +77,11 @@ RESEARCH_TOOLS = frozenset(
 )
 
 
+def _log_growth_os_decision(event: AuditEvent) -> None:
+    LOGGER.info("growth_os kill_switch operation=%s allowed=%s reason=%s",
+                event.operation, event.allowed, event.reason)
+
+
 def make_server(
     host: str,
     port: int,
@@ -89,8 +97,15 @@ def make_server(
     tls_terminated_by_proxy: bool = False,
     oauth_validator=None,
     resource_url: str | None = None,
+    kill_switch: KillSwitchManager | None = None,
+    kill_switch_audit: Callable[[AuditEvent], None] = _log_growth_os_decision,
 ) -> ThreadingHTTPServer:
     limiter = rate_limiter or SlidingWindowRateLimiter(120, 60.0)
+
+    manager = kill_switch if kill_switch is not None else KillSwitchManager()
+    pilot_read_only = os.environ.get("RUSA_BI_PILOT_READ_ONLY", "").strip().lower() not in {
+        "", "0", "false", "no", "off",
+    }
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -113,6 +128,32 @@ def make_server(
             LOGGER.info("mcp_http status=%d", status)
             self.wfile.write(body)
 
+        def _allow_growth_os(self, identity: AuthIdentity, operation: Operation, tool: str) -> bool:
+            allowed = False
+            reason = "pilot_read_only"
+            if not (pilot_read_only and operation is Operation.WRITE):
+                try:
+                    allowed = manager.is_allowed(
+                        operation, tenant=identity.tenant_id, connector="growth-os", tool=tool,
+                    ) is True
+                    reason = "enabled" if allowed else "kill_switch_denied"
+                except Exception:
+                    reason = "kill_switch_unavailable"
+            event = AuditEvent(
+                datetime.datetime.now(datetime.timezone.utc), "http_check", "all",
+                f"{identity.tenant_id}/growth-os/{tool}", operation.value, allowed, reason,
+            )
+            try:
+                kill_switch_audit(event)
+            except Exception:
+                LOGGER.error("growth_os kill_switch audit_failed")
+                self._send(503, {"error": "kill_switch_unavailable"})
+                return False
+            if not allowed:
+                self._send(503 if reason == "kill_switch_unavailable" else 403,
+                           {"error": reason})
+            return allowed
+
         def do_GET(self):  # noqa: N802
             if self.path == "/.well-known/oauth-protected-resource" and oauth_validator is not None:
                 self._send(200, {
@@ -131,7 +172,7 @@ def make_server(
                 self.end_headers()
                 self.close_connection = True
                 self.wfile.write(body)
-            elif self.path.startswith("/growth-os/dataset"):
+            elif self.path.partition("?")[0] == "/growth-os/dataset":
                 identity = token_store.authenticate(self.headers.get("Authorization"))
                 if identity is None:
                     self._send(401, {"error": "unauthorized"})
@@ -140,6 +181,8 @@ def make_server(
                     self._send(403, {"error": "insufficient_scope", "required": "bi.read"})
                     return
                 from urllib.parse import parse_qs, urlparse
+                if not self._allow_growth_os(identity, Operation.READ, "dataset"):
+                    return
                 ref = (parse_qs(urlparse(self.path).query).get("ref") or [""])[0]
                 try:
                     rows = read_dataset(Path(data_dir or ".") / "growth-os",
@@ -160,7 +203,7 @@ def make_server(
             ):
                 self._send(400, {"error": "ambiguous_headers"})
                 return
-            if self.path.startswith("/growth-os/upload"):
+            if self.path.partition("?")[0] == "/growth-os/upload":
                 identity = token_store.authenticate(self.headers.get("Authorization"))
                 if identity is None:
                     self._send(401, {"error": "unauthorized"})
@@ -182,6 +225,8 @@ def make_server(
                 from urllib.parse import parse_qs, urlparse
                 name = (parse_qs(urlparse(self.path).query).get("filename") or [""])[0]
                 raw = self.rfile.read(length)
+                if not self._allow_growth_os(identity, Operation.WRITE, "upload"):
+                    return
                 try:
                     meta = store_csv(Path(data_dir or ".") / "growth-os",
                                      identity.tenant_id, name, raw)
