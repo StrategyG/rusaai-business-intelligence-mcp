@@ -65,6 +65,8 @@ class DispatcherTest(unittest.TestCase):
             "sales_quote_draft", "sales_quote_validate", "sales_quote_request_approval",
             "sales_order_import", "sales_order_reconcile", "sales_forecast",
             "sales_performance_report", "sales_margin_report",
+            "marketing_normalize_insights", "marketing_audit_utm",
+            "marketing_detect_creative_fatigue", "marketing_calculate_cac_ltv_payback",
         ))
 
     def test_call_implemented_tool(self):

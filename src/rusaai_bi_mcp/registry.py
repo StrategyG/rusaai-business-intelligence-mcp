@@ -172,6 +172,51 @@ ALL_TOOLS: tuple[ToolDefinition, ...] = P0_TOOLS + RESEARCH_TOOLS + tuple(
 )
 ALL_TOOLS += tuple(ToolDefinition(name, desc, schema, not write)
                    for name, (desc, schema, write, _) in SALES.items())
+_MARKETING_ROWS = {"type": "array", "minItems": 1, "maxItems": 1000,
+                   "items": {"type": "object"}}
+_MARKETING_NUMBER = {"type": ["number", "string"]}
+MARKETING_TOOLS = (
+    ToolDefinition(
+        "marketing_normalize_insights", "Normalisasi baris atau CSV insights yang disuplai pengguna.",
+        {**_schema(["platform"], {
+            "platform": {"enum": ["meta", "youtube", "tiktok", "shopee"]},
+            "rows": _MARKETING_ROWS, "csv": {"type": "string", "maxLength": 500000},
+        }), "oneOf": [{"required": ["rows"]}, {"required": ["csv"]}]},
+    ),
+    ToolDefinition(
+        "marketing_audit_utm", "Normalisasi UTM dan periksa nama serta konflik link_id.",
+        _schema(["rows"], {"rows": {**_MARKETING_ROWS, "items": _schema([], {
+            **{name: _STR for name in ("utm_source", "utm_medium", "utm_campaign",
+                                       "utm_term", "utm_content", "link_id")},
+        })}}),
+    ),
+    ToolDefinition(
+        "marketing_detect_creative_fatigue", "Bandingkan metrik per creative pada dua hari terakhir.",
+        _schema(["rows"], {"rows": {**_MARKETING_ROWS, "items": _schema(
+            ["date", "impressions"], {
+                "creative_id": _STR, "ad_id": _STR, "date": {"type": "string", "format": "date"},
+                "impressions": _MARKETING_NUMBER, "clicks": _MARKETING_NUMBER,
+                "frequency": _MARKETING_NUMBER, "spend": _MARKETING_NUMBER, "currency": _STR,
+                "platform": _STR, "account_id": _STR, "campaign_id": _STR,
+            },
+        )}}),
+    ),
+    ToolDefinition(
+        "marketing_calculate_cac_ltv_payback", "Hitung CAC, LTV kontribusi teramati, dan bulan payback.",
+        _schema(["spend", "new_customers", "currency", "horizon_months", "months"], {
+            "spend": _MARKETING_NUMBER, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+            "new_customers": {"type": "integer", "minimum": 1, "maximum": 10**12},
+            "horizon_months": {"type": "integer", "minimum": 1, "maximum": 120},
+            "months": {"type": "array", "minItems": 1, "maxItems": 120, "items": _schema(
+                ["month", "revenue", "contribution_margin_rate"], {
+                    "month": {"type": "integer", "minimum": 1, "maximum": 120},
+                    "revenue": _MARKETING_NUMBER, "contribution_margin_rate": _MARKETING_NUMBER,
+                },
+            )},
+        }),
+    ),
+)
+ALL_TOOLS += MARKETING_TOOLS
 ALL_NAMES: tuple[str, ...] = tuple(t.name for t in ALL_TOOLS)
 
 
