@@ -2,7 +2,7 @@
 import pytest
 
 from rusaai_bi_mcp import marketing_insights as mi
-from rusaai_bi_mcp.errors import MCPError
+from rusaai_bi_mcp.errors import ToolError
 from rusaai_bi_mcp.marketing_connectors import (
     CANONICAL_FIELDS,
     CONNECTOR_REGISTRY,
@@ -65,19 +65,19 @@ def test_connector_status_partial_missing():
 
 
 def test_connector_status_unknown_platform_rejected():
-    with pytest.raises(MCPError) as exc:
+    with pytest.raises(ToolError) as exc:
         marketing_connector_status({"platform": "myspace"})
     assert exc.value.code == "invalid_arguments"
 
 
 def test_secret_values_rejected():
-    with pytest.raises(MCPError) as exc:
+    with pytest.raises(ToolError) as exc:
         marketing_list_connectors({"access_token": "nilai-rahasia"})
     assert exc.value.code == "invalid_arguments"
 
 
 def test_invalid_env_name_rejected():
-    with pytest.raises(MCPError) as exc:
+    with pytest.raises(ToolError) as exc:
         marketing_list_connectors({"configured_env_vars": ["bukan-env-var"]})
     assert exc.value.code == "invalid_arguments"
 
