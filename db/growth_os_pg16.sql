@@ -1,5 +1,6 @@
 -- RusaAI Growth OS v1 — PostgreSQL 16, zero-float money, RLS tenant isolation.
--- Target schema for cloud deployment; not yet run against a live PG16 here.
+-- Run as the migration owner. The application login inherits growth_os_app.
+BEGIN;
 CREATE TABLE IF NOT EXISTS growth_tenants (
     tenant_id TEXT PRIMARY KEY CHECK (tenant_id <> ''),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -38,14 +39,29 @@ ALTER TABLE growth_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE growth_orders FORCE ROW LEVEL SECURITY;
 ALTER TABLE growth_audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE growth_audit FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON growth_datasets;
 CREATE POLICY tenant_isolation ON growth_datasets
     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+DROP POLICY IF EXISTS tenant_isolation ON growth_orders;
 CREATE POLICY tenant_isolation ON growth_orders
     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
+DROP POLICY IF EXISTS tenant_isolation ON growth_audit;
 CREATE POLICY tenant_isolation ON growth_audit
     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''))
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
--- Audit append-only for the application role (adjust role name at deploy).
-REVOKE UPDATE, DELETE ON growth_audit FROM PUBLIC;
+-- Provision a privilege role separately from deployment-specific credentials.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'growth_os_app') THEN
+        CREATE ROLE growth_os_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+            NOREPLICATION NOBYPASSRLS;
+    END IF;
+END
+$$;
+REVOKE ALL ON growth_tenants, growth_datasets, growth_orders, growth_audit
+    FROM PUBLIC, growth_os_app;
+GRANT SELECT, INSERT, UPDATE ON growth_datasets, growth_orders TO growth_os_app;
+GRANT INSERT ON growth_audit TO growth_os_app;
+COMMIT;

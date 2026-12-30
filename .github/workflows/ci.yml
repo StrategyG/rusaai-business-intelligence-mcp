@@ -35,3 +35,34 @@ jobs:
             exit 1
           fi
           echo "Secret scan: 0 temuan"
+
+  postgres-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: growth_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d growth_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: ${{ job.services.postgres.ports[5432] }}
+      PGUSER: postgres
+      PGDATABASE: growth_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migration twice and verify live PostgreSQL 16 RLS
+        run: |
+          for pass in 1 2; do
+            psql -X -v ON_ERROR_STOP=1 -f db/growth_os_pg16.sql
+            echo "PASS migration application ${pass}/2"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/growth_os_rls.sql
