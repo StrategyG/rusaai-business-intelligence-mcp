@@ -8,6 +8,7 @@ tool_not_implemented secara eksplisit.
 from __future__ import annotations
 
 from .calculation import calculate_npv
+from . import design_tools as _design
 from . import paid_ads as _paid_ads
 from . import marketing_insights as _marketing, marketing_connectors as _mconnectors
 from .pilot_mode import pilot_read_only_enabled
@@ -270,6 +271,13 @@ def build_dispatcher(
             "paid_ads_budget_pacing": _paid_ads.paid_ads_budget_pacing,
             "paid_ads_validate_draft": _paid_ads.paid_ads_validate_draft,
             "paid_ads_detect_spend_anomaly": _paid_ads.paid_ads_detect_spend_anomaly,
+            "market_trends": _design.market_trends,
+            "product_rank": _design.product_rank,
+            "distribution_validate": _design.distribution_validate,
+            "conversion_compare": _design.conversion_compare,
+            "reconcile_orders": _design.reconcile_orders,
+            "calculate_profit": _design.calculate_profit,
+            "evidence_graph": _design.evidence_graph,
             "kpi_analyze": _make_kpi_analyze(authenticated_tenant_id, data_dir),
         }
     )

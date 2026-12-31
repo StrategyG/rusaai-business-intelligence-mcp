@@ -80,7 +80,7 @@ class MarketingConnectorsTest(unittest.TestCase):
         names = {t.name for t in ALL_TOOLS}
         self.assertIn("marketing_list_connectors", names)
         self.assertIn("marketing_connector_status", names)
-        self.assertEqual(len(ALL_TOOLS), 69)
+        self.assertEqual(len(ALL_TOOLS), 76)
 
     def test_normalize_google_ads_and_ga4(self):
         gads = mi.marketing_normalize_insights({"platform": "google_ads", "rows": [{
